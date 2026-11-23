@@ -14,14 +14,14 @@ const OUT = process.argv[3] || 'art';
 const PEOPLE = ['colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
 const PLACES = ['colonia_1', 'colonia_2', 'colonia_3', 'colonia_4', 'palizzata_retro', 'palizzata_fronte', 'cantiere_1', 'cantiere_2', 'cantiere_3', 'villaggio_1', 'villaggio_2', 'villaggio_3', 'emporio'];
 
-// Tele a doppia definizione rispetto alla scheda (stesse proporzioni, il gioco usa le frazioni).
+// Tele della scheda tecnica (già a doppia definizione rispetto a come appaiono sullo schermo).
 // fit: quanto deve misurare il soggetto; anchor: dove va il punto di appoggio.
 const KINDS = {
-  person: { dir: 'personaggi', W: 512, H: 512, fitH: 400, maxW: 480, ax: 256, ay: 472 },
-  ship: { dir: 'navi', W: 1024, H: 768, fitW: 800, maxH: 600 - 24, ax: 512, ay: 600 },
+  person: { dir: 'personaggi', W: 256, H: 256, fitH: 200, maxW: 240, ax: 128, ay: 236 },
+  ship: { dir: 'navi', W: 512, H: 384, fitW: 400, maxH: 288, ax: 256, ay: 300 },
   // luoghi: il fondo dello spiazzo va a circa l'83% dell'altezza, così il suo centro cade sul punto di appoggio (75%)
-  place: { dir: 'luoghi', W: 1024, H: 768, fitW: 820, maxH: 610, ax: 512, ay: 637 },
-  ruin: { dir: 'luoghi', W: 768, H: 576, fitW: 600, maxH: 456, ax: 384, ay: 478 },
+  place: { dir: 'luoghi', W: 512, H: 384, fitW: 410, maxH: 305, ax: 256, ay: 318 },
+  ruin: { dir: 'luoghi', W: 384, H: 288, fitW: 300, maxH: 228, ax: 192, ay: 239 },
 };
 
 const clean = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[\s-]+/g, '_');
@@ -56,6 +56,24 @@ function removeBackground(px, w, h, wide) {
   while (stack.length) {
     const p = stack.pop(), x = p % w, y = (p / w) | 0;
     if (x > 0) push(x - 1, y); if (x < w - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < h - 1) push(x, y + 1);
+  }
+  // sacche di sfondo chiuse dentro la figura (tra braccio e fianco, tra canna e lenza):
+  // si tolgono se sono piatte come lo sfondo e non minuscole; i bianchi degli abiti sono sfumati e restano
+  const MIN_POCKET = Math.max(12, Math.round(w * h / 60000)), FLAT = 9;
+  const seen = new Uint8Array(w * h);
+  let pockets = 0;
+  for (let p0 = 0; p0 < w * h; p0++) {
+    if (state[p0] || seen[p0] || dist(p0 * 4) > HARD) continue;
+    const comp = [p0], st = [p0]; seen[p0] = 1; let flat = 0;
+    while (st.length) {
+      const p = st.pop(), x = p % w, y = (p / w) | 0;
+      if (dist(p * 4) <= FLAT) flat++;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+        if (q < 0 || seen[q] || state[q] || dist(q * 4) > HARD) continue;
+        seen[q] = 1; st.push(q); comp.push(q);
+      }
+    }
+    if (comp.length >= MIN_POCKET && flat / comp.length > .6) { for (const p of comp) state[p] = 1; pockets++; }
   }
   const out = Buffer.from(px);
   const unmix = (i, a) => { for (let k = 0; k < 3; k++) out[i + k] = a > 0.02 ? Math.max(0, Math.min(255, Math.round((px[i + k] - (1 - a) * bg[k]) / a))) : px[i + k]; out[i + 3] = Math.round(a * 255); };

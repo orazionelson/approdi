@@ -7,7 +7,7 @@ import { faceOf, isMoving, clamp01, ease } from './anim';
 import { reduceMotion } from './terrain';
 
 // Vite include nella build ogni PNG presente sotto art/ (anche nessuno).
-const urls = import.meta.glob('/art/**/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const urls = import.meta.glob(['/art/**/*.png', '!/art/anteprima.png', '!/art/da-preparare/**'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const imgs = new Map<string, HTMLImageElement>();
 let ctx: CanvasRenderingContext2D;
 export function setArtCtx(c: CanvasRenderingContext2D) { ctx = c; }
@@ -74,7 +74,7 @@ function shadow(x: number, y: number, rx: number, ry: number, a = .36) {
 }
 
 // Tele e punti di appoggio della scheda tecnica
-const PERSON = { ax: .5, ay: 236 / 256, w: 1.09 };
+const PERSON = { ax: .5, ay: 236 / 256, w: 1.36 };
 const SHIP = { ax: .5, ay: 300 / 384, w: 1.6 };
 const PLACE = { ax: .5, ay: 290 / 384, w: 1.875 };
 const RUIN = { ax: .5, ay: 220 / 288, w: 1.41 };
@@ -98,8 +98,9 @@ export function artPerson(u: Unit, x: number, y: number, s: number, t: number, d
   const fy = y + s * .31;
   ctx.save(); if (dim) ctx.globalAlpha = .72;
   shadow(x + s * .04, fy + s * .02, s * .28, s * .085);
-  ctx.strokeStyle = rival ? FACT[u.own].col : u.own === 'n' ? '#8a5a33' : '#e9e2cf';
-  ctx.lineWidth = Math.max(1.5, s * .055); ctx.beginPath(); ctx.ellipse(x, fy, s * .26, s * .085, 0, 0, 7); ctx.stroke();
+  // anello della fazione: discreto per il giocatore, pieno per rivali e nativi
+  ctx.strokeStyle = rival ? FACT[u.own].col : u.own === 'n' ? '#8a5a33' : 'rgba(240,234,214,.55)';
+  ctx.lineWidth = Math.max(1.2, s * (rival ? .05 : .035)); ctx.beginPath(); ctx.ellipse(x, fy, s * .24, s * .075, 0, 0, 7); ctx.stroke();
   blit(im, x, fy - bob, s * PERSON.w, PERSON.ax, PERSON.ay, faceOf(u.id));
   ctx.restore();
   return true;
