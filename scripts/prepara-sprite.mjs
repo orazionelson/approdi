@@ -25,10 +25,15 @@ const KINDS = {
 };
 
 // Maschere di colore generate in automatico: i pixel con questa tinta prenderanno il colore della fazione.
-// hue in gradi (0–360), sat e val minimi tra 0 e 1. Vale anche per le varianti (milizia_2…).
+// hue in gradi (0–360); sat minima o satMax massima, val minima, tra 0 e 1. Vale anche per le varianti (milizia_2…).
 const AUTO_MASK = {
   milizia: { hue: [195, 255], sat: .15, val: .08, what: 'la giubba blu' },
+  // bandiere bianche: chiare, poco sature, nella parte alta del soggetto (top = frazione dell'altezza)
+  veliero: { satMax: .16, val: .55, top: .16, blob: true, what: 'la bandiera' },
+  colonia_1: { satMax: .16, val: .55, top: .22, blob: true, what: 'la bandiera' },
 };
+// Le colonie crescono con lo stadio: l'avamposto occupa meno spazio della cittadina.
+const SIZE = { colonia_1: .8, colonia_2: .88, colonia_3: .95, colonia_4: 1 };
 function hsv(r, g, b) {
   r /= 255; g /= 255; b /= 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -36,13 +41,48 @@ function hsv(r, g, b) {
   if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
 }
-function autoMask(rgba, spec) {
+function autoMask(rgba, spec, w, b) {
   const m = Buffer.alloc(rgba.length);
   let n = 0;
+  const yMax = spec.top ? b.y0 + b.h * spec.top : Infinity;
   for (let i = 0; i < rgba.length; i += 4) {
     if (rgba[i + 3] < 8) continue;
+    if ((i / 4 / w | 0) > yMax) continue;
     const [hh, ss, vv] = hsv(rgba[i], rgba[i + 1], rgba[i + 2]);
-    if (hh >= spec.hue[0] && hh <= spec.hue[1] && ss >= spec.sat && vv >= spec.val) { m[i] = m[i + 1] = m[i + 2] = 255; m[i + 3] = rgba[i + 3]; n++; }
+    const okHue = spec.hue ? hh >= spec.hue[0] && hh <= spec.hue[1] : true;
+    const okSat = spec.satMax != null ? ss <= spec.satMax : ss >= spec.sat;
+    if (okHue && okSat && vv >= spec.val) { m[i] = m[i + 1] = m[i + 2] = 255; m[i + 3] = rgba[i + 3]; n++; }
+  }
+  // blob: tiene solo la macchia principale (la bandiera) e scarta i riflessi sparsi su corde e legno
+  if (spec.blob && n) {
+    const h = rgba.length / 4 / w, lab = new Int32Array(w * h).fill(-1), sizes = [];
+    for (let p0 = 0; p0 < w * h; p0++) {
+      if (lab[p0] >= 0 || !m[p0 * 4 + 3]) continue;
+      const id = sizes.length, st = [p0]; lab[p0] = id; let c = 0;
+      while (st.length) {
+        const p = st.pop(), x = p % w; c++;
+        for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) {
+          if (q < 0 || q >= w * h || lab[q] >= 0 || !m[q * 4 + 3]) continue;
+          lab[q] = id; st.push(q);
+        }
+      }
+      sizes.push(c);
+    }
+    // macchia principale, più le macchie vicine (la bandiera divisa da una piega); le lontane (comignoli, corde) no
+    const bb = sizes.map(() => [w, h, -1, -1]);
+    for (let p = 0; p < w * h; p++) { const l = lab[p]; if (l < 0) continue; const x = p % w, y = p / w | 0, r = bb[l]; if (x < r[0]) r[0] = x; if (y < r[1]) r[1] = y; if (x > r[2]) r[2] = x; if (y > r[3]) r[3] = y; }
+    const top = sizes.indexOf(Math.max(...sizes)), B = bb[top], mx = (B[2] - B[0]) * .45 + 2, my = (B[3] - B[1]) * .08 + 2;
+    const keep = bb.map(r => r[2] >= B[0] - mx && r[0] <= B[2] + mx && r[3] >= B[1] - my && r[1] <= B[3] + my);
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let l = 0; l < sizes.length; l++) if (keep[l]) { const r = bb[l]; x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); }
+    y0 = Math.max(y0, B[1] - my); y1 = Math.min(y1, B[3] + my); // non scende verso vele e pennoni
+    m.fill(0); n = 0;
+    // dentro quel riquadro prende tutta la stoffa chiara e poco satura, anche nelle pieghe in ombra
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = (y * w + x) * 4; if (rgba[i + 3] < 8) continue;
+      const [, ss, vv] = hsv(rgba[i], rgba[i + 1], rgba[i + 2]);
+      if (ss <= spec.satMax + .06 && vv >= .32) { m[i] = m[i + 1] = m[i + 2] = 255; m[i + 3] = rgba[i + 3]; n++; }
+    }
   }
   return { m, n };
 }
@@ -59,7 +99,7 @@ function classify(name) {
 }
 
 /** Toglie lo sfondo uniforme collegato ai bordi; restituisce l'immagine RGBA e un avviso se lo sfondo non era uniforme. */
-function removeBackground(px, w, h, wide) {
+function removeBackground(px, w, h, wide, fine) {
   const at = (x, y) => (y * w + x) * 4;
   // colore dello sfondo: mediana dei pixel del bordo
   const border = [];
@@ -82,7 +122,7 @@ function removeBackground(px, w, h, wide) {
   }
   // sacche di sfondo chiuse dentro la figura (tra braccio e fianco, tra canna e lenza):
   // si tolgono se sono piatte come lo sfondo e non minuscole; i bianchi degli abiti sono sfumati e restano
-  const MIN_POCKET = Math.max(12, Math.round(w * h / 60000)), FLAT = 9;
+  const MIN_POCKET = fine ? 4 : Math.max(12, Math.round(w * h / 60000)), FLAT = 9, R = fine ? 3 : 2;
   const seen = new Uint8Array(w * h);
   let pockets = 0;
   for (let p0 = 0; p0 < w * h; p0++) {
@@ -108,7 +148,9 @@ function removeBackground(px, w, h, wide) {
       const p = st2.pop(), x = p % w, y = (p / w) | 0;
       for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
         if (q < 0 || state[q]) continue;
-        if (dist(q * 4) <= WIDE) { state[q] = 2; st2.push(q); }
+        // solo passaggi graduali: un bordo netto (sfondo → bandiera o tenda chiara) ferma la sfumatura
+        const dq = dist(q * 4);
+        if (dq <= WIDE && dq - dist(p * 4) <= 9) { state[q] = 2; st2.push(q); }
       }
     }
     for (let p = 0; p < w * h; p++) if (state[p] === 2) unmix(p * 4, Math.max(0, Math.min(1, (dist(p * 4) - HARD) / (WIDE - HARD))) ** .8);
@@ -118,7 +160,7 @@ function removeBackground(px, w, h, wide) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const p = y * w + x; if (state[p]) continue;
     let near = false;
-    for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2 && !near; dx++) {
+    for (let dy = -R; dy <= R && !near; dy++) for (let dx = -R; dx <= R && !near; dx++) {
       const nx = x + dx, ny = y + dy;
       if (nx >= 0 && ny >= 0 && nx < w && ny < h && state[ny * w + nx] === 1) near = true;
     }
@@ -154,16 +196,28 @@ async function prepare(file, name, kind, shared) {
     rgba = Buffer.alloc(data.length);
     for (let i = 0; i < data.length; i += 4) { const l = (data[i] + data[i + 1] + data[i + 2]) / 3; rgba[i] = rgba[i + 1] = rgba[i + 2] = 255; rgba[i + 3] = l > 128 ? 255 : 0; }
   } else if (opaque) {
-    const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
+    const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin', kind === 'ship'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
   }
   const b = shared?.bbox ?? bbox(rgba, w, h);
   if (!b) throw new Error('immagine vuota dopo aver tolto lo sfondo');
   if (b.x0 <= 1 || b.y0 <= 1 || b.x1 >= w - 2 || b.y1 >= h - 2) warn.push('il soggetto tocca il bordo: potrebbe essere tagliato');
   // scala
+  // nave: la parte sotto la linea di galleggiamento (chiglia, timone) sfuma come se fosse immersa
+  let anchorRow = b.y1;
+  if (kind === 'ship' && !isMask) {
+    anchorRow = b.y1 - Math.round(b.h * .09);
+    if (rgba === data) rgba = Buffer.from(data);
+    for (let y = anchorRow + 1; y <= b.y1; y++) {
+      const f = .55 - .4 * (y - anchorRow) / (b.y1 - anchorRow);
+      for (let x = b.x0; x <= b.x1; x++) { const i = (y * w + x) * 4 + 3; rgba[i] = Math.round(rgba[i] * f); }
+    }
+  }
+  if (shared?.anchorRow != null) anchorRow = shared.anchorRow;
   let scale = shared?.scale;
   if (!scale) {
-    if (K.fitH) scale = Math.min(K.fitH / b.h, K.maxW / b.w);
-    else scale = Math.min(K.fitW / b.w, K.maxH / b.h);
+    const k = SIZE[name] ?? 1;
+    if (K.fitH) scale = Math.min(K.fitH / b.h, K.maxW / b.w) * k;
+    else scale = Math.min(K.fitW / b.w, K.maxH / b.h) * k;
   }
   const ax = shared?.ax ?? (kind === 'person' ? feetX(rgba, w, b) : (b.x0 + b.x1) / 2);
   const dir = join(OUT, K.dir); mkdirSync(dir, { recursive: true });
@@ -172,7 +226,7 @@ async function prepare(file, name, kind, shared) {
     const piece = await sharp(buf, { raw: { width: w, height: h, channels: 4 } })
       .extract({ left: b.x0, top: b.y0, width: b.w, height: b.h })
       .resize(sw, sh, { kernel: 'lanczos3' }).png().toBuffer();
-    let left = Math.round(K.ax - (ax - b.x0) * scale), top = Math.round(K.ay - sh);
+    let left = Math.round(K.ax - (ax - b.x0) * scale), top = Math.round(K.ay - (anchorRow - b.y0 + 1) * scale);
     // il soggetto deve restare nella tela
     const cl = Math.max(0, -left), ct = Math.max(0, -top), cr = Math.max(0, left + sw - K.W), cb = Math.max(0, top + sh - K.H);
     let input = piece;
@@ -187,13 +241,13 @@ async function prepare(file, name, kind, shared) {
     return f;
   };
   const outFile = await place(rgba, name);
-  const spec = AUTO_MASK[name.replace(/_\d$/, '').replace(/_cammina_\d$/, '')];
+  const spec = AUTO_MASK[name] ?? AUTO_MASK[name.replace(/_cammina_\d$/, '').replace(/_\d$/, '')];
   if (spec && !isMask) {
-    const { m, n } = autoMask(rgba, spec);
-    if (n > 200) { await place(m, name + '_maschera'); warn.push('maschera automatica creata per ' + spec.what); }
+    const { m, n } = autoMask(rgba, spec, w, b);
+    if (n > 60) { await place(m, name + '_maschera'); warn.push('maschera automatica creata per ' + spec.what); }
     else warn.push('maschera automatica: nessun pixel di ' + spec.what + ' trovato');
   }
-  return { outFile, kind, warn, scale, bbox: b, ax };
+  return { outFile, kind, warn, scale, bbox: b, ax, anchorRow };
 }
 
 async function contactSheet(results) {
@@ -231,7 +285,7 @@ for (const { f, name } of order) {
     const sh = parent && shared.get(parent);
     // maschere: stesse misure dell'immagine; fotogrammi: stessa scala, piedi riallineati
     const r = await prepare(join(IN, f), name, kind, sh ? (name.endsWith('_maschera') ? sh : { scale: sh.scale }) : null);
-    shared.set(name, { bbox: r.bbox, scale: r.scale, ax: r.ax });
+    shared.set(name, { bbox: r.bbox, scale: r.scale, ax: r.ax, anchorRow: r.anchorRow });
     results.push(r);
     console.log(`✓ ${f} → ${r.outFile}${r.warn.length ? '  ⚠ ' + r.warn.join('; ') : ''}`);
   } catch (e) { console.log(`✗ ${f}: ${e.message}`); }

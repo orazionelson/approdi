@@ -75,9 +75,9 @@ function shadow(x: number, y: number, rx: number, ry: number, a = .36) {
 
 // Tele e punti di appoggio della scheda tecnica
 const PERSON = { ax: .5, ay: 236 / 256, w: 1.36 };
-const SHIP = { ax: .5, ay: 300 / 384, w: 1.6 };
-const PLACE = { ax: .5, ay: 290 / 384, w: 1.875 };
-const RUIN = { ax: .5, ay: 220 / 288, w: 1.41 };
+const SHIP = { ax: .5, ay: 300 / 384, w: 2.1 };
+const PLACE = { ax: .5, ay: 290 / 384, w: 2.5 };
+const RUIN = { ax: .5, ay: 220 / 288, w: 1.8 };
 
 const companyColor = (own: string) => own !== 'n' && own in FACT ? FACT[own as keyof typeof FACT].col : null;
 
@@ -112,7 +112,7 @@ export function artShip(u: Unit, x: number, y: number, s: number, dim: boolean):
   const im = hasMask ? tinted('navi/veliero', col)! : get('navi/veliero')!;
   const face = faceOf(u.id), wy = y + s * .28;
   ctx.save(); if (dim) ctx.globalAlpha = .75;
-  shadow(x, wy + s * .03, s * .7, s * .12, .3);
+  shadow(x, wy + s * .02, s * .55, s * .07, .16);
   if (isMoving(u.id)) {
     ctx.strokeStyle = 'rgba(235,245,250,.55)'; ctx.lineWidth = Math.max(1, s * .03); ctx.lineCap = 'round';
     const bx = x - face * s * .6;
