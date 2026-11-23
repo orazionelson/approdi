@@ -170,7 +170,7 @@ export function drawSite(u: Unit, x: number, y: number, s: number, t: number) {
   const t0 = sites.get(u.id) ?? t - 99999;
   const p = reduceMotion ? 1 : clamp01((t - t0) / 2600);
   const ph = reduceMotion ? .5 : ((t - t0) % PERIOD) / PERIOD;
-  const art = artSite(x, y, s, p, ph);
+  const art = artSite(u, x, y, s, p, ph);
   const fx = x + s * .2, fy = y + s * .25, fw = s * .46, fh = s * .5;
   if (!art.site) {
   // terreno battuto e materiali

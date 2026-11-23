@@ -164,7 +164,7 @@ export function artRuin(x: number, y: number, s: number): boolean {
   return true;
 }
 /** Cantiere: lo stadio avanza con p (0–1); il colono che martella usa i fotogrammi, se ci sono. */
-export function artSite(x: number, y: number, s: number, p: number, phase: number): { site: boolean; worker: boolean } {
+export function artSite(u: Unit, x: number, y: number, s: number, p: number, phase: number): { site: boolean; worker: boolean } {
   const stage = p < .34 ? 1 : p < .67 ? 2 : 3;
   let key: string | null = null;
   for (let i = stage; i >= 1 && !key; i--) if (imgs.has('luoghi/cantiere_' + i)) key = 'luoghi/cantiere_' + i;
@@ -174,10 +174,21 @@ export function artSite(x: number, y: number, s: number, p: number, phase: numbe
   const want = phase < .45 ? 1 : phase < .7 ? 2 : phase < .8 ? 3 : 4;
   const frame = frames.length ? frames.reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a) : 0;
   const wk = frame ? get('personaggi/colono_martella_' + frame) : null;
+  const wx = x - s * .42, fy = y + s * .34;
   if (wk) {
-    const wx = x - s * .3, fy = y + s * .31;
     shadow(wx + s * .04, fy + s * .02, s * .28, s * .085);
     blit(wk, wx, fy, s * PERSON.w, PERSON.ax, PERSON.ay, 1);
+    return { site: !!key, worker: true };
   }
-  return { site: !!key, worker: !!wk };
+  // senza fotogrammi: la figura illustrata del colono si china in avanti a ogni colpo
+  const pk = variant('personaggi/' + (u.skill ?? 'colono'), u.id) ?? variant('personaggi/colono', u.id);
+  const rival = u.own !== 'p' && u.own !== 'n';
+  const im = pk ? (rival ? tinted(pk, FACT[u.own].col) : get(pk)) : null;
+  if (!im) return { site: !!key, worker: false };
+  const lean = reduceMotion ? 0 : phase < .7 ? -.05 * ease.outCubic(phase / .7) : phase < .8 ? -.05 + .19 * ((phase - .7) / .1) : .14 * (1 - (phase - .8) / .2);
+  shadow(wx + s * .04, fy + s * .02, s * .28, s * .085);
+  ctx.save(); ctx.translate(wx, fy); ctx.rotate(lean); ctx.translate(-wx, -fy);
+  blit(im, wx, fy, s * PERSON.w * .95, PERSON.ax, PERSON.ay, 1);
+  ctx.restore();
+  return { site: !!key, worker: true };
 }

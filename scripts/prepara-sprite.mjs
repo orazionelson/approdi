@@ -99,7 +99,7 @@ function classify(name) {
 }
 
 /** Toglie lo sfondo uniforme collegato ai bordi; restituisce l'immagine RGBA e un avviso se lo sfondo non era uniforme. */
-function removeBackground(px, w, h, wide, fine) {
+function removeBackground(px, w, h, wide, fine, dropShadow) {
   const at = (x, y) => (y * w + x) * 4;
   // colore dello sfondo: mediana dei pixel del bordo
   const border = [];
@@ -122,17 +122,19 @@ function removeBackground(px, w, h, wide, fine) {
   }
   // sacche di sfondo chiuse dentro la figura (tra braccio e fianco, tra canna e lenza):
   // si tolgono se sono piatte come lo sfondo e non minuscole; i bianchi degli abiti sono sfumati e restano
-  const MIN_POCKET = fine ? 4 : Math.max(12, Math.round(w * h / 60000)), FLAT = 9, R = fine ? 3 : 2;
+  const MIN_POCKET = fine ? 4 : Math.max(12, Math.round(w * h / 60000)), R = fine ? 3 : 2;
+  // nei luoghi lo sfondo visto tra travi e impalcature è un po' ombreggiato: tolleranza più ampia
+  const PT = wide ? 26 : HARD, FLAT = wide ? 16 : 9;
   const seen = new Uint8Array(w * h);
   let pockets = 0;
   for (let p0 = 0; p0 < w * h; p0++) {
-    if (state[p0] || seen[p0] || dist(p0 * 4) > HARD) continue;
+    if (state[p0] || seen[p0] || dist(p0 * 4) > PT) continue;
     const comp = [p0], st = [p0]; seen[p0] = 1; let flat = 0;
     while (st.length) {
       const p = st.pop(), x = p % w, y = (p / w) | 0;
       if (dist(p * 4) <= FLAT) flat++;
       for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
-        if (q < 0 || seen[q] || state[q] || dist(q * 4) > HARD) continue;
+        if (q < 0 || seen[q] || state[q] || dist(q * 4) > PT) continue;
         seen[q] = 1; st.push(q); comp.push(q);
       }
     }
@@ -141,8 +143,8 @@ function removeBackground(px, w, h, wide, fine) {
   const out = Buffer.from(px);
   const unmix = (i, a) => { for (let k = 0; k < 3; k++) out[i + k] = a > 0.02 ? Math.max(0, Math.min(255, Math.round((px[i + k] - (1 - a) * bg[k]) / a))) : px[i + k]; out[i + 3] = Math.round(a * 255); };
   // luoghi: lo spiazzo di terra sfuma nello sfondo; tutta la sfumatura collegata diventa trasparenza graduale
-  if (wide) {
-    const WIDE = 110, st2 = [];
+  if (wide || dropShadow) {
+    const WIDE = dropShadow ? 90 : 110, st2 = [];
     for (let p = 0; p < w * h; p++) if (state[p] === 1) st2.push(p);
     while (st2.length) {
       const p = st2.pop(), x = p % w, y = (p / w) | 0;
@@ -153,7 +155,13 @@ function removeBackground(px, w, h, wide, fine) {
         if (dq <= WIDE && dq - dist(p * 4) <= 9) { state[q] = 2; st2.push(q); }
       }
     }
-    for (let p = 0; p < w * h; p++) if (state[p] === 2) unmix(p * 4, Math.max(0, Math.min(1, (dist(p * 4) - HARD) / (WIDE - HARD))) ** .8);
+    for (let p = 0; p < w * h; p++) {
+      if (state[p] !== 2) continue;
+      const i = p * 4;
+      // personaggi: l'ombra a terra disegnata dal generatore (grigia, sfumata) si toglie del tutto; il gioco ha la sua
+      if (dropShadow) { const mx = Math.max(px[i], px[i + 1], px[i + 2]), mn = Math.min(px[i], px[i + 1], px[i + 2]); if (mx - mn < 22) { state[p] = 1; continue; } }
+      unmix(i, Math.max(0, Math.min(1, (dist(i) - HARD) / (WIDE - HARD))) ** .8);
+    }
   }
   for (let p = 0; p < w * h; p++) if (state[p] === 1) out[p * 4 + 3] = 0;
   // bordo morbido: i pixel vicini allo sfondo vengono "separati" dal suo colore
@@ -168,6 +176,14 @@ function removeBackground(px, w, h, wide, fine) {
     const i = p * 4, d = dist(i);
     if (d >= SOFT) continue;
     unmix(i, Math.max(0, Math.min(1, (d - HARD) / (SOFT - HARD))));
+  }
+  // luoghi: il bordo dello spiazzo sfuma su qualche pixel, così non resta un contorno chiaro sul terreno
+  if (wide) {
+    const N = Math.max(6, Math.round(Math.min(w, h) / 55)), d = new Uint16Array(w * h);
+    for (let p = 0; p < w * h; p++) d[p] = out[p * 4 + 3] < 40 ? 0 : 999;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = y * w + x; if (!d[p]) continue; let v = d[p]; if (x) v = Math.min(v, d[p - 1] + 1); if (y) v = Math.min(v, d[p - w] + 1); d[p] = v; }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const p = y * w + x; if (!d[p]) continue; let v = d[p]; if (x < w - 1) v = Math.min(v, d[p + 1] + 1); if (y < h - 1) v = Math.min(v, d[p + w] + 1); d[p] = v; }
+    for (let p = 0; p < w * h; p++) if (d[p] && d[p] < N) out[p * 4 + 3] = Math.round(out[p * 4 + 3] * (d[p] / N) ** 1.6);
   }
   return { rgba: out, warn: notBg > .15 ? 'lo sfondo non sembra uniforme: controlla l’anteprima' : null };
 }
@@ -196,7 +212,7 @@ async function prepare(file, name, kind, shared) {
     rgba = Buffer.alloc(data.length);
     for (let i = 0; i < data.length; i += 4) { const l = (data[i] + data[i + 1] + data[i + 2]) / 3; rgba[i] = rgba[i + 1] = rgba[i + 2] = 255; rgba[i + 3] = l > 128 ? 255 : 0; }
   } else if (opaque) {
-    const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin', kind === 'ship'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
+    const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin', kind === 'ship', kind === 'person'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
   }
   const b = shared?.bbox ?? bbox(rgba, w, h);
   if (!b) throw new Error('immagine vuota dopo aver tolto lo sfondo');
