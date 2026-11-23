@@ -118,6 +118,7 @@ function removeBackground(px, w, h, wide, fine, dropShadow, water) {
     : i => Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2]));
   // acqua disegnata attorno a isolotti: azzurro-grigia, si toglie (il mare lo disegna il gioco)
   const isWater = i => water && px[i + 2] >= px[i] + 5 && px[i + 1] >= px[i] - 2 && lum(i) > 55 && lum(i) < 238 && spread(i) < 80;
+  const feather = wide;
   if (checker) { wide = false; }
   const notBg = border.filter(i => dist(i) > 24).length / border.length;
   void bg;
@@ -141,16 +142,19 @@ function removeBackground(px, w, h, wide, fine, dropShadow, water) {
   let pockets = 0;
   for (let p0 = 0; p0 < w * h; p0++) {
     if (state[p0] || seen[p0] || dist(p0 * 4) > PT) continue;
-    const comp = [p0], st = [p0]; seen[p0] = 1; let flat = 0;
+    const comp = [p0], st = [p0]; seen[p0] = 1; let flat = 0, light = 0, dark = 0;
     while (st.length) {
       const p = st.pop(), x = p % w, y = (p / w) | 0;
       if (dist(p * 4) <= FLAT) flat++;
+      if (checker) { const L = lum(p * 4); if (L > (lo + hi) / 2 + 10) light++; else if (L < (lo + hi) / 2 - 10) dark++; }
       for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
         if (q < 0 || seen[q] || state[q] || dist(q * 4) > PT) continue;
         seen[q] = 1; st.push(q); comp.push(q);
       }
     }
-    if (comp.length >= MIN_POCKET && flat / comp.length > .6) { for (const p of comp) state[p] = 1; pockets++; }
+    // con la scacchiera, una sacca è sfondo solo se ne ha il motivo chiaro/scuro: il ferro grigio uniforme resta
+    const pattern = !checker || (light > comp.length * .2 && dark > comp.length * .2);
+    if (comp.length >= MIN_POCKET && flat / comp.length > .6 && pattern) { for (const p of comp) state[p] = 1; pockets++; }
   }
   const out = Buffer.from(px);
   const unmix = (i, a) => { const b0 = checker ? (lum(i) < (lo + hi) / 2 ? [lo, lo, lo] : [hi, hi, hi]) : bg; for (let k = 0; k < 3; k++) out[i + k] = a > 0.02 ? Math.max(0, Math.min(255, Math.round((px[i + k] - (1 - a) * b0[k]) / a))) : px[i + k]; out[i + 3] = Math.round(a * 255); };
@@ -189,13 +193,26 @@ function removeBackground(px, w, h, wide, fine, dropShadow, water) {
     if (d >= SOFT) continue;
     unmix(i, Math.max(0, Math.min(1, (d - HARD) / (SOFT - HARD))));
   }
+  // scacchiera: i pixel grigi neutri rimasti sul bordo sono residui del motivo, non del soggetto
+  if (checker) for (let pass = 0; pass < 3; pass++) {
+    const drop = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x, i = p * 4; if (!out[i + 3]) continue;
+      if (out[i - 4 + 3] && out[i + 4 + 3] && out[i - w * 4 + 3] && out[i + w * 4 + 3]) continue;
+      if (spread(i) < 18 && lum(i) > lo - 30) drop.push(i);
+    }
+    for (const i of drop) out[i + 3] = 0;
+  }
   // luoghi: il bordo dello spiazzo sfuma su qualche pixel, così non resta un contorno chiaro sul terreno
-  if (wide) {
+  if (feather) {
     const N = Math.max(6, Math.round(Math.min(w, h) / 55)), d = new Uint16Array(w * h);
     for (let p = 0; p < w * h; p++) d[p] = out[p * 4 + 3] < 40 ? 0 : 999;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = y * w + x; if (!d[p]) continue; let v = d[p]; if (x) v = Math.min(v, d[p - 1] + 1); if (y) v = Math.min(v, d[p - w] + 1); d[p] = v; }
     for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const p = y * w + x; if (!d[p]) continue; let v = d[p]; if (x < w - 1) v = Math.min(v, d[p + 1] + 1); if (y < h - 1) v = Math.min(v, d[p + w] + 1); d[p] = v; }
-    for (let p = 0; p < w * h; p++) if (d[p] && d[p] < N) out[p * 4 + 3] = Math.round(out[p * 4 + 3] * (d[p] / N) ** 1.6);
+    // solo lo spiazzo, nella parte bassa: pennoni, bandiere e gru in alto restano netti
+    let top = h, bot = 0; for (let p = 0; p < w * h; p++) if (out[p * 4 + 3] > 40) { const y = p / w | 0; if (y < top) top = y; if (y > bot) bot = y; }
+    const yMin = top + (bot - top) * .45;
+    for (let p = 0; p < w * h; p++) if (d[p] && d[p] < N && p / w >= yMin) out[p * 4 + 3] = Math.round(out[p * 4 + 3] * (d[p] / N) ** 1.6);
   }
   return { rgba: out, warn: notBg > .15 ? 'lo sfondo non sembra uniforme: controlla l’anteprima' : null };
 }
