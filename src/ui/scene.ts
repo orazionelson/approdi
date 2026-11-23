@@ -18,6 +18,8 @@ const PLOTS: [BuildingKey, number, number][] = [
   ['falegnameria', 13, 50], ['fucina', 34, 54], ['tessitoria', 66, 54], ['magazzino', 87, 50],
   ['scuderia', 14, 82], ['officine', 38, 88], ['molo', 62, 88], ['palizzata', 86, 82],
 ];
+/** Camini da cui esce il fumo quando si lavora (posizione sull'illustrazione, in percentuale). */
+const SMOKE: Partial<Record<BuildingKey, [number, number]>> = { fucina: [62, 16], officine: [68, 12] };
 const plotImg = (col: Colony, k: BuildingKey) => buildingArt(k === 'scuola' ? (['scuola', 'collegio', 'accademia'][schoolLevel(col) - 1] ?? 'scuola') : k);
 const plotName = (col: Colony, k: BuildingKey) => k === 'scuola' && col.b.scuola ? LEVEL_NAME[schoolLevel(col) as 1 | 2 | 3] : BLD[k].n;
 
@@ -86,7 +88,7 @@ function townHTML(col: Colony) {
     const target = built && B.work && ui.picked ? 'target' : '';
     const act = built && B.work && ui.picked ? `data-act="bld" data-b="${k}"` : `data-act="plot" data-b="${k}"`;
     h += `<div class="plot ${built ? 'built' : 'empty'} ${target} ${open ? 'open' : ''}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" ${act} tabindex="0" title="${esc(plotName(col, k))}">`;
-    if (built && img) h += `<img class="pimg" src="${img}" alt="" draggable="false">`;
+    if (built && img) h += `<span class="pimgw"><img class="pimg" src="${img}" alt="" draggable="false">${SMOKE[k] && ws.length ? `<span class="smoke" style="left:${SMOKE[k]![0]}%;top:${SMOKE[k]![1]}%"><i></i><i></i><i></i></span>` : ''}</span>`;
     else if (built) h += `<span class="pph">${esc(plotName(col, k))}</span>`;
     else h += `<span class="pstake"></span><span class="ptag">${esc(B.n)}${canAfford(col, B.cost) && (!B.requires || col.b[B.requires]) ? ' · si può costruire' : ''}</span>`;
     if (built) h += `<span class="pname">${esc(plotName(col, k))}</span>`;
@@ -137,7 +139,7 @@ function dockHTML(col: Colony) {
     const n = r.net[g], q = col.store[g] || 0;
     if (!q && !n && (g === 'cavalli' || g === 'pellicce')) continue;
     const full = g !== 'cibo' && q >= cap;
-    h += `<div class="crate ${full ? 'full' : ''}" title="${GN[g]}"><span class="sw" style="background:${GC[g]}"></span><span class="cn">${GN[g]}</span><b class="num">${q}${g === 'cibo' ? '/' + GROW : ''}</b><span class="num ${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n || ''}</span>`;
+    h += `<div class="crate ${full ? 'full' : ''}" data-g="${g}" title="${GN[g]}"><span class="sw" style="background:${GC[g]}"></span><span class="cn">${GN[g]}</span><b class="num">${q}${g === 'cibo' ? '/' + GROW : ''}</b><span class="num ${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n || ''}</span>`;
     if (ship) h += `<span class="cbtns"><button class="btn small" data-act="load" data-g="${g}" ${q > 0 && roomFor(ship, g) > 0 ? '' : 'disabled'} title="Carica 100 sulla nave">↑</button><button class="btn small" data-act="unload" data-g="${g}" ${ship.cargo?.[g] ? '' : 'disabled'} title="Scarica 100 dalla nave">↓</button>${ship.cargo?.[g] ? `<small class="num">${ship.cargo[g]}</small>` : ''}</span>`;
     h += '</div>';
   }
@@ -153,11 +155,35 @@ function dockHTML(col: Colony) {
 export function sceneHTML(col: Colony) {
   const r = calcColony(col), pu = ui.picked ? U(ui.picked) : undefined;
   const food = r.net.cibo > 0 ? `nuovo colono tra ${Math.ceil((GROW - col.store.cibo) / r.net.cibo)} turni` : r.net.cibo < 0 ? `<span class="neg">il cibo cala di ${-r.net.cibo} a turno</span>` : 'cibo in pari';
-  let h = `<div class="dlg scene"><header class="sc-head"><h1>${esc(col.name)}</h1><span class="meta">${r.pop} coloni · ${food} · +${r.auto} autonomia · difesa ${defenseOf({ k: 'col', col }).str}</span><span class="spacer"></span><button class="btn small" data-act="colview">Vista elenco</button><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>`;
+  let h = `<div class="dlg scene"><header class="sc-head"><h1>${esc(col.name)}</h1><span class="meta">${r.pop} coloni · ${food} · +${r.auto} autonomia · difesa ${defenseOf({ k: 'col', col }).str}</span><span class="spacer"></span><button class="btn small primary" data-act="endscene" title="Fine turno restando nella colonia">Fine turno</button><button class="btn small" data-act="colview">Vista elenco</button><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>`;
   h += pu ? `<div class="pickbar"><span>Hai scelto <b>${esc(unitName(pu))}</b>: tocca un campo, un edificio, la nave o «fuori dalle mura».</span><span class="spacer"></span><button class="btn small" data-act="unpick">Annulla</button></div>`
     : `<div class="sc-hint meta">Trascina i coloni sui campi o sugli edifici. Tocca un lotto per costruire.</div>`;
   h += `<div class="sc-grid">${landHTML(col)}${townHTML(col)}${dockHTML(col)}</div></div>`;
   return h;
+}
+
+// ======================= ANIMAZIONI DOPO IL FINE TURNO =======================
+/** Dopo un fine turno fatto dalla scena: le casse contano fino al nuovo valore e i nuovi coloni spuntano. */
+export function animateScene(col: Colony, before: Record<string, number>, prevIds: Set<number>) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll<HTMLElement>('.scene .crate').forEach(cr => {
+    const g = cr.dataset.g!, from = before[g] ?? 0, to = col.store[g as keyof typeof col.store] ?? 0, d = to - from;
+    if (!d) return;
+    const b = cr.querySelector<HTMLElement>('b.num');
+    const f = document.createElement('span');
+    f.className = 'floatup ' + (d > 0 ? 'pos' : 'neg'); f.textContent = (d > 0 ? '+' : '') + d;
+    cr.appendChild(f);
+    if (!b || reduce) return;
+    const suffix = g === 'cibo' ? '/' + GROW : '', t0 = performance.now();
+    const step = (t: number) => {
+      const p = Math.min(1, (t - t0) / 900), v = Math.round(from + d * (1 - Math.pow(1 - p, 3)));
+      b.textContent = v + suffix;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  for (const u of colWorkers(col)) if (!prevIds.has(u.id)) document.querySelectorAll(`.scene .fig[data-id="${u.id}"]`).forEach(e => e.classList.add('born'));
+  document.querySelectorAll('.scene .pout, .scene .hx-out').forEach(e => e.classList.add('pulse'));
 }
 
 // ======================= TRASCINAMENTO =======================

@@ -5,12 +5,13 @@ import { on } from './engine/events';
 import { initTerrain, resizeTerrain, drawTerrain, glOn, reduceMotion, seaMoving } from './render/terrain';
 import { initOverlay, resizeOverlay, render } from './render/renderer';
 import { flags, clampCam, wc } from './render/camera';
-import { stepAnims, busy, queueMove, startRise, startSite, dust } from './render/anim';
+import { stepAnims, busy, queueMove, startRise, startSite, dust, floatText, flash, burst, burn, lunge } from './render/anim';
 import { refresh, renderLog, $ } from './ui/hud';
 import { openModal } from './ui/modals';
 import { initActions, load, startNewGame, founded, onAttackPrompt } from './ui/actions';
 import { initInput } from './ui/input';
 import { initSceneDrag } from './ui/scene';
+import { resolveAttack } from './engine/combat';
 import { play, unlockAudio } from './audio/sound';
 import { loadArt, artKeys } from './render/art';
 import { toast } from './ui/hud';
@@ -36,7 +37,6 @@ on(e => {
       if (/vi dichiara guerra|Avete dichiarato guerra/.test(m)) play('war');
       else if (/Ritrovato un tesoro|si trovano \d+ monete/.test(m)) play('treasure');
       else if (/villaggio di|Popolo delle Maree|anziani/.test(m)) play('village');
-      else if (/cresce:/.test(m) && e.c != null && C(S.colonies.find(o => o.c === e.c && o.r === e.r)?.id ?? -1)?.own === 'p') play('grow');
       else if (/marciano verso|sbarca milizie/.test(m)) play('war', .6);
       break;
     }
@@ -55,7 +55,37 @@ on(e => {
       break;
     }
     case 'attackPrompt': onAttackPrompt(e.unitId, e.c, e.r); break;
-    case 'combat': { play('combat'); const [x, y] = wc(e.c, e.r); dust(x, y, 14, '200,200,200', 2); break; }
+    case 'combat': {
+      play('combat');
+      const [x, y] = wc(e.c, e.r), [ax, ay] = wc(e.from[0], e.from[1]);
+      if (U(e.aid)) lunge(e.aid, e.from, [e.c, e.r]);
+      // lo scontro avviene a metà strada, quando l'attaccante arriva in fondo allo scatto
+      setTimeout(() => {
+        const mx = ax + (x - ax) * .6, my = ay + (y - ay) * .6 - 10;
+        flash(mx, my);
+        burst(mx, my, 16, '225,225,215', { up: .02, spread: 1.6, size: 5, life: 1400 });
+        burst(x, y + 6, 10, '150,122,84', { up: .015, spread: 1.5, size: 3, life: 800 });
+        const mine = e.attacker === 'p' ? e.win : e.defender === 'p' ? !e.win : null;
+        const col = mine === null ? '#fff6dc' : mine ? '#9be37a' : '#ff8a70';
+        const text = e.kind === 'raid' ? 'Razzia!' : e.kind === 'capture' ? 'Conquistata!' : e.kind === 'village' && e.win ? 'Distrutto' : e.win ? 'Vittoria' : 'Respinto';
+        floatText(x, y, text, col, 2400);
+        if (e.kind === 'raid') { burn(x, y + 4); play('war', .5); }
+        if (e.kind === 'capture') { burst(x, y, 24, '200,200,200', { up: .03, spread: 2.2, size: 6, life: 1800 }); startRise(C(S.colonies.find(o => o.c === e.c && o.r === e.r)?.id ?? -1)?.id ?? -1); }
+        flags.dirty = true;
+      }, reduceMotion ? 0 : 230);
+      break;
+    }
+    case 'grow': {
+      const col = C(e.colonyId);
+      if (!col || !(col.own === 'p' || isVisible(col.c, col.r))) break;
+      const [x, y] = wc(col.c, col.r);
+      floatText(x, y, '+1 colono', col.own === 'p' ? '#9be37a' : '#fff6dc', 2000);
+      burst(x, y - 6, 18, '255,236,150', { up: .04, spread: 1.6, size: 2.5, life: 900 });
+      // passando a uno stadio più grande, il paese si ricompone
+      if ([3, 6, 10].includes(e.pop)) startRise(col.id);
+      if (col.own === 'p') play('grow');
+      break;
+    }
     case 'blocked': if (selUnit()?.id === e.id) toast('Percorso bloccato.'); break;
     case 'treasureMap': play('treasure'); toast('Mappa del tesoro: il punto è segnato sulla carta (tocca il messaggio nel registro).'); break;
     case 'gameOver': play(e.result === 'win' ? 'win' : 'lose'); openModal(e.result === 'win' ? 'win' : 'lose', e.by ?? ''); break;
@@ -89,4 +119,4 @@ import { startFounding } from './engine/colony';
 import { findPath, advance } from './engine/movement';
 import { newGame } from './engine/game';
 import { centerOn, zoomAt } from './render/camera';
-(window as any).__approdi = { get S() { return S; }, ui, refresh, endTurnUI, startFounding, findPath, advance, newGame, centerOn, zoomAt, U, C, openModal, artKeys, updateVis, play };
+(window as any).__approdi = { get S() { return S; }, ui, refresh, endTurnUI, startFounding, findPath, advance, newGame, centerOn, zoomAt, U, C, openModal, artKeys, updateVis, play, resolve: resolveAttack };

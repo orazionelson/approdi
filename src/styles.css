@@ -226,3 +226,23 @@ table.store td:first-child{text-align:left;font-family:var(--f-body);font-size:1
   .sc-town{overflow-x:auto}
   .sc-plaza{width:760px;max-height:none}
 }
+
+/* animazioni della scena */
+.pimgw{position:relative;display:block;width:100%}
+.smoke{position:absolute;width:0;height:0;pointer-events:none}
+.smoke i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:rgba(200,198,192,.55);filter:blur(2px);animation:puff 3s ease-out infinite;opacity:0}
+.smoke i:nth-child(2){animation-delay:1s}
+.smoke i:nth-child(3){animation-delay:2s}
+@keyframes puff{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:.8}100%{transform:translate(14px,-46px) scale(2.2);opacity:0}}
+.plot .fig img,.hx .fig img{animation:work 1.6s ease-in-out infinite;transform-origin:50% 100%}
+.plot .fig:nth-child(2) img{animation-delay:-.5s}
+.plot .fig:nth-child(3) img,.hx .fig img{animation-delay:-1s}
+@keyframes work{0%,100%{transform:rotate(0) translateY(0)}40%{transform:rotate(-3deg) translateY(1px)}60%{transform:rotate(2deg) translateY(-1px)}}
+.fig.born{animation:born .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes born{0%{transform:scale(0) translateY(10px);opacity:0}100%{transform:scale(1);opacity:1}}
+.crate{position:relative}
+.floatup{position:absolute;right:6px;top:-14px;background:var(--panel);border-radius:4px;padding:0 4px;font-family:var(--f-mono);font-weight:700;font-size:13px;animation:floatup 1.6s ease-out forwards;pointer-events:none}
+@keyframes floatup{0%{transform:translateY(6px);opacity:0}20%{opacity:1}100%{transform:translateY(-22px);opacity:0}}
+.pulse{animation:pulse .9s ease-out}
+@keyframes pulse{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.smoke,.plot .fig img,.hx .fig img{animation:none!important}.smoke{display:none}.floatup{animation:none;top:-6px}}

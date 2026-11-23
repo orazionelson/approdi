@@ -55,6 +55,7 @@ function produce() {
     if (col.store.cibo >= GROW) {
       col.store.cibo -= GROW;
       const n = addUnit('colono', col.c, col.r, null, col.own), j = bestJob(col, n);
+      emit({ type: 'grow', colonyId: col.id, pop: colWorkers(col).length + 1 });
       if (j) { n.inColony = col.id; n.job = j; L(col.name + ' cresce: un nuovo colono si mette al lavoro.'); }
       else L(col.name + ' cresce: un nuovo colono aspetta fuori dalle mura.');
     }

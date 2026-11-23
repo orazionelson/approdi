@@ -6,7 +6,7 @@ import { turnsFor } from '../engine/movement';
 import { isArmedU } from '../engine/combat';
 import { cam, view, flags, sc, toScreen, HEX, SQ3 } from './camera';
 import { glOn } from './terrain';
-import { displayPos, particles } from './anim';
+import { displayPos, particles, flashes, floaters } from './anim';
 import { setCtx, hexPath, drawFlatTile, drawTileMarks, drawColony, drawVillage, drawEmporio, drawRuin, drawTreasure, drawUnit, drawSite, label, COS, SIN } from './sprites';
 import { ui, selUnit } from '../ui/state';
 
@@ -89,6 +89,20 @@ export function render(t: number) {
     const [x, y] = toScreen(p.x, p.y), a = 1 - p.life / p.max;
     ctx.fillStyle = `rgba(${p.rgb},${(.55 * a).toFixed(3)})`;
     ctx.beginPath(); ctx.arc(x, y, p.r * cam.z * (1.6 - a * .6), 0, 7); ctx.fill();
+  }
+  // lampi di sparo
+  for (const f of flashes) {
+    const [x, y] = toScreen(f.x, f.y), p = (t - f.t0) / 260, rad = s * (.35 + p * .6);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(255,250,220,${(.9 * (1 - p)).toFixed(3)})`); g.addColorStop(.4, `rgba(255,190,80,${(.6 * (1 - p)).toFixed(3)})`); g.addColorStop(1, 'rgba(255,150,40,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
+  }
+  // scritte che salgono
+  for (const f of floaters) {
+    const p = Math.min(1, (t - f.t0) / f.dur), [x, y] = toScreen(f.x, f.y);
+    ctx.globalAlpha = p < .15 ? p / .15 : p > .7 ? (1 - p) / .3 : 1;
+    label(f.text, x, y - s * (.6 + p * .7), Math.max(13, s * .46), f.color);
+    ctx.globalAlpha = 1;
   }
   // selezione e percorso
   const sel = ui.sel;

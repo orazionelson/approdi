@@ -45,6 +45,8 @@ export function odds(u: Unit, f: Foreign) { const A = unitStr(u); return A / (A 
 
 export function resolveAttack(att: Unit, f: Foreign, roll = Math.random()): boolean {
   const tOwn = ownerOf(f), { def, str } = defenseOf(f), A = unitStr(att), win = roll < A / (A + str), pos = posOf(f);
+  const from: Pt = [att.c, att.r], aid = att.id;
+  const kind = f.k === 'col' && !def && win ? (att.type === 'guerriero' ? 'raid' : 'capture') : f.k === 'vil' ? 'village' : 'battle';
   const an = unitName(att), tn = f.k === 'col' ? f.col.name : f.k === 'vil' ? 'il villaggio di ' + f.v.name : unitName(def!);
   att.mp = 0; att.path = null;
   let msg: string;
@@ -73,7 +75,7 @@ export function resolveAttack(att: Unit, f: Foreign, roll = Math.random()): bool
     killUnit(att);
   }
   const seen = att.own === 'p' || tOwn === 'p' || vis[idx(pos[0], pos[1])];
-  if (seen) { log(msg, pos[0], pos[1]); emit({ type: 'combat', c: pos[0], r: pos[1], win, attacker: att.own }); }
+  if (seen) { log(msg, pos[0], pos[1]); emit({ type: 'combat', c: pos[0], r: pos[1], win, attacker: att.own, defender: tOwn, aid, from, kind }); }
   return win;
 }
 export function raidColony(col: Colony): string {

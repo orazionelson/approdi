@@ -8,7 +8,8 @@ export type GameEvent =
   | { type: 'foundingStarted'; id: number; c: number; r: number; own: Owner }
   | { type: 'colonyFounded'; colonyId: number; own: Owner }
   | { type: 'attackPrompt'; unitId: number; c: number; r: number }
-  | { type: 'combat'; c: number; r: number; win: boolean; attacker: Owner }
+  | { type: 'combat'; c: number; r: number; win: boolean; attacker: Owner; defender: Owner; aid: number; from: Pt; kind: 'battle' | 'raid' | 'capture' | 'village' }
+  | { type: 'grow'; colonyId: number; pop: number }
   | { type: 'blocked'; id: number }
   | { type: 'treasureMap'; c: number; r: number }
   | { type: 'gameOver'; result: 'win' | 'lose'; by?: Owner | '' };

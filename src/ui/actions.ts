@@ -1,6 +1,6 @@
 // Comandi del giocatore: pulsanti, tasti, tocchi sulla mappa.
 import type { Good, Rival, SkillKey, BuildingKey } from '../engine/data';
-import { S, T, U, C, colonyAt, myUnitsAt, shipAt, isEmporio, unitName, log, type Unit } from '../engine/state';
+import { S, T, U, C, colWorkers, colonyAt, myUnitsAt, shipAt, isEmporio, unitName, log, type Unit } from '../engine/state';
 import { TERR } from '../engine/data';
 import { endTurn, movable, newGame, serialize, deserialize } from '../engine/game';
 import { orderMove, findPath } from '../engine/movement';
@@ -11,6 +11,7 @@ import { updateVis } from '../engine/state';
 import { cam, centerOn, ensureVisible, flags, pickHex, zoomAt, view } from '../render/camera';
 import { inb } from '../engine/hex';
 import { setCourse } from '../engine/school';
+import { animateScene } from './scene';
 import { startDrain } from '../engine/missions';
 import { play, audio, setMusic, setSfx, unlockAudio } from '../audio/sound';
 import { settings, setSeaAnim } from '../render/terrain';
@@ -49,14 +50,15 @@ export function selectNext(auto: boolean) {
 }
 /** Colonia appena fondata dal giocatore: dopo il fine turno la camera ci va. */
 export const founded: number[] = [];
-export function endTurnUI() {
-  if (ui.modal !== 'win' && ui.modal !== 'lose') closeModal();
+export function endTurnUI(keepColony = false) {
+  if (!keepColony && ui.modal !== 'win' && ui.modal !== 'lose') closeModal();
   founded.length = 0;
   play('endTurn');
   endTurn();
   save(true);
   const col = founded.length ? C(founded[founded.length - 1]) : undefined;
-  if (col && col.own === 'p') { ui.sel = { kind: 'colony', id: col.id }; centerOn(col.c, col.r); }
+  if (keepColony) { /* si resta nella scena */ }
+  else if (col && col.own === 'p') { ui.sel = { kind: 'colony', id: col.id }; centerOn(col.c, col.r); }
   else selectNext(true);
   refresh();
 }
@@ -139,6 +141,15 @@ export function initActions() {
       case 'sel': { ui.sel = { kind: 'unit', id }; const u = U(id); if (u) u.sentry = 0; refresh(); break; }
       case 'next': selectNext(false); refresh(); break;
       case 'end': endTurnUI(); break;
+      case 'endscene': {
+        if (!colM) break;
+        const before: Record<string, number> = { ...colM.store }, ids = new Set(colWorkers(colM).map(u => u.id));
+        ui.picked = null; ui.plot = null;
+        endTurnUI(true);
+        if (ui.modal === 'colony' && colM.own === 'p') animateScene(colM, before, ids);
+        else if (ui.modal === 'colony') closeModal();
+        break;
+      }
       case 'opencol': play('open'); openModal('colony', id); break;
       case 'market': if (su) { play('coin'); openModal('market', su.id); } break;
       case 'diplo': openModal('diplo'); break;
