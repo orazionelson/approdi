@@ -10,6 +10,7 @@ export type GameEvent =
   | { type: 'attackPrompt'; unitId: number; c: number; r: number }
   | { type: 'combat'; c: number; r: number; win: boolean; attacker: Owner }
   | { type: 'blocked'; id: number }
+  | { type: 'treasureMap'; c: number; r: number }
   | { type: 'gameOver'; result: 'win' | 'lose'; by?: Owner | '' };
 
 type Listener = (e: GameEvent) => void;

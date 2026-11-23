@@ -1,9 +1,9 @@
 // Colonie: produzione, lavori, edifici, fondazione.
-import { GOODS, GROW, TERR, RES, SKILL, BLD, BASEP, COLONY_NAMES, FACT, RIVALS, HOLDS } from './data';
+import { GOODS, GROW, TERR, RES, SKILL, BLD, BASEP, COLONY_NAMES, FACT, RIVALS, HOLDS, HORSES_PER_RIDER } from './data';
 import type { Good, GoodMap, BuildingKey, Owner } from './data';
 import { nbrs, dist } from './hex';
 import {
-  S, T, unitName, colonyAt, villageAt, colWorkers, log, updateVis, shipAt, holdsUsed, roomFor,
+  S, T, unitName, colonyAt, maxMP, villageAt, colWorkers, log, updateVis, shipAt, holdsUsed, roomFor,
   type Colony, type Unit, type Job, type Tile,
 } from './state';
 import { emit } from './events';
@@ -129,6 +129,7 @@ export function completeFoundings() {
 
 export function joinColony(u: Unit, col: Colony) {
   if (u.armed) { u.armed = 0; col.store.attrezzi = (col.store.attrezzi || 0) + 50; }
+  if (u.mounted) { u.mounted = 0; col.store.cavalli = (col.store.cavalli || 0) + HORSES_PER_RIDER; }
   u.inColony = col.id; u.path = null; u.aboard = 0; u.c = col.c; u.r = col.r; u.settler = null; u.task = null;
   u.job = bestJob(col, u);
 }
@@ -193,6 +194,7 @@ export function assignJob(col: Colony, u: Unit, job: { k: 't'; c: number; r: num
   }
   if (!u.inColony) {
     if (u.armed) { u.armed = 0; col.store.attrezzi += 50; }
+    if (u.mounted) { u.mounted = 0; col.store.cavalli = (col.store.cavalli || 0) + HORSES_PER_RIDER; }
     u.inColony = col.id; u.aboard = 0; u.c = col.c; u.r = col.r; u.path = null; u.task = null;
   }
   u.job = job.k === 't' ? { k: 't', c: job.c, r: job.r, g: bestGoodFor(u, col, job.c, job.r) } : { k: 'b', b: job.b };
@@ -219,6 +221,21 @@ export function armUnit(u: Unit): string | null {
   col.store.attrezzi -= 50; u.armed = 1;
   if (u.own === 'p') log(unitName(u) + ' si arma a ' + col.name + '.', col.c, col.r);
   return null;
+}
+export function mountUnit(u: Unit): string | null {
+  const col = colonyAt(u.c, u.r);
+  if (u.type !== 'colono' || u.mounted) return null;
+  if (!col || col.own !== u.own) return 'Si monta a cavallo in una colonia.';
+  if ((col.store.cavalli || 0) < HORSES_PER_RIDER) return 'Servono ' + HORSES_PER_RIDER + ' cavalli nella stalla della colonia.';
+  col.store.cavalli -= HORSES_PER_RIDER; u.mounted = 1;
+  if (u.mp > 0) u.mp += 1;
+  return null;
+}
+export function dismountUnit(u: Unit) {
+  const col = colonyAt(u.c, u.r);
+  if (!col || !u.mounted) return;
+  u.mounted = 0; col.store.cavalli = (col.store.cavalli || 0) + HORSES_PER_RIDER;
+  u.mp = Math.min(u.mp, maxMP(u));
 }
 export function disarmUnit(u: Unit) {
   const col = colonyAt(u.c, u.r);

@@ -4,7 +4,7 @@ import { S, T, U, C, colonyAt, myUnitsAt, shipAt, isEmporio, unitName, log, type
 import { TERR } from '../engine/data';
 import { endTurn, movable, newGame, serialize, deserialize } from '../engine/game';
 import { orderMove, findPath } from '../engine/movement';
-import { startFounding, cancelFounding, joinColony, assignJob, setJobGood, leaveColony, boardShip, armUnit, disarmUnit, build, loadCargo, unloadCargo } from '../engine/colony';
+import { startFounding, cancelFounding, joinColony, assignJob, setJobGood, leaveColony, boardShip, armUnit, disarmUnit, mountUnit, dismountUnit, build, loadCargo, unloadCargo } from '../engine/colony';
 import { declareWar, makePeace, giftVillage, foreignAt, ownerOf, resolveAttack, type Foreign } from '../engine/combat';
 import { sell, buy, recruit } from '../engine/market';
 import { updateVis } from '../engine/state';
@@ -125,6 +125,8 @@ export function initActions() {
       case 'board': if (su) { const s = U(id); const err = s ? boardShip(su, s) : null; if (err) toast(err); else if (s) ui.sel = { kind: 'unit', id: s.id }; refresh(); } break;
       case 'arm': if (su) { const err = armUnit(su); if (err) toast(err); refresh(); } break;
       case 'disarm': if (su) { disarmUnit(su); refresh(); } break;
+      case 'mount': if (su) { const err = mountUnit(su); if (err) toast(err); refresh(); } break;
+      case 'dismount': if (su) { dismountUnit(su); refresh(); } break;
       case 'skip': if (su) { su.sentry = 1; su.path = null; selectNext(false); refresh(); } break;
       case 'cancelpath': if (su) { su.path = null; refresh(); } break;
       case 'toemp': if (su) moveSelected(su, S.emporio[0], S.emporio[1]); break;

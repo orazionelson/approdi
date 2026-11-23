@@ -12,7 +12,7 @@ import { join, parse } from 'node:path';
 const IN = process.argv[2] || 'art/originali';
 const OUT = process.argv[3] || 'art';
 
-const PEOPLE = ['colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
+const PEOPLE = ['esploratore', 'cavaliere', 'cavaliere_armato', 'colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
 const PLACES = ['palizzata', 'colonia_1', 'colonia_2', 'colonia_3', 'colonia_4', 'palizzata_retro', 'palizzata_fronte', 'cantiere_1', 'cantiere_2', 'cantiere_3', 'villaggio_1', 'villaggio_2', 'villaggio_3', 'emporio'];
 
 // Tele della scheda tecnica (già a doppia definizione rispetto a come appaiono sullo schermo).
@@ -94,7 +94,7 @@ function classify(name) {
   const root = base.replace(/_cammina_\d$/, '').replace(/_martella_\d$/, '').replace(/_\d$/, '');
   if (PEOPLE.includes(root) || /^colono_martella_\d$/.test(base)) return 'person';
   if (root === 'veliero') return 'ship';
-  if (base === 'rovine') return 'ruin';
+  if (base === 'rovine' || base === 'tesoro') return 'ruin';
   if (PLACES.includes(base) || /^villaggio_\d$/.test(base)) return 'place';
   return null;
 }

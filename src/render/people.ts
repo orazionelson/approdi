@@ -36,6 +36,7 @@ const SKILL_LOOK: Record<SkillKey, Omit<Look, 'trousers'>> = {
   fabbro: { tunic: '#4c4f52', hat: 'band', hatCol: '#7a2f22', tool: 'hammer', apron: '#5a3b22' },
   tessitore: { tunic: '#8a4a72', hat: 'scarf', hatCol: '#d6a0c0', tool: 'spool' },
   oratore: { tunic: '#1f4f49', hat: 'top', hatCol: '#1b1b1b', tool: 'scroll', belt: '#c9a84a' },
+  esploratore: { tunic: '#7a6a44', hat: 'cap', hatCol: '#5a4028', tool: 'none', belt: '#3b2a1a' },
 };
 
 export interface PersonOpts {

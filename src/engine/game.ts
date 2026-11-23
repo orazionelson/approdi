@@ -8,6 +8,7 @@ import { calcColony, bestJob, capOf, completeFoundings } from './colony';
 import { advance } from './movement';
 import { rivalsTurn, seedRivals } from './ai';
 import { nativesTurn } from './natives';
+import { finishMissions } from './missions';
 import { recoverMarket } from './market';
 import { emit } from './events';
 
@@ -44,6 +45,11 @@ function produce() {
       if (ws.length > 1) { const v = ws.find(w => !w.skill) || ws[ws.length - 1]; killUnit(v); L(col.name + ': la carestia uccide un colono (' + unitName(v).toLowerCase() + ').'); }
       else L(col.name + ': il cibo è finito. Sposta il colono su un terreno che dia cibo.');
     } else if (r.net.cibo < 0 && col.store.cibo + r.net.cibo * 2 < 0) L(col.name + ': le scorte di cibo finiranno tra pochi turni.');
+    // scuderia: i cavalli si moltiplicano usando il cibo in avanzo
+    if (col.b.scuderia && (col.store.cavalli || 0) >= 2 && r.net.cibo > 0) {
+      const born = Math.min(r.net.cibo, 2 + Math.floor((col.store.cavalli || 0) / 20));
+      col.store.cavalli = (col.store.cavalli || 0) + born; col.store.cibo -= born;
+    }
     if (col.store.cibo >= GROW) {
       col.store.cibo -= GROW;
       const n = addUnit('colono', col.c, col.r, null, col.own), j = bestJob(col, n);
@@ -65,6 +71,7 @@ export function endTurn() {
   completeFoundings();
   recoverMarket();
   S.turn++;
+  finishMissions();
   if (S.turn % 12 === 0 && S.taxBase < 35) { S.taxBase += 3; log('La Compagnia alza la decima sulle vendite: ora ' + Math.max(0, S.taxBase - 5 * Math.floor(S.auto / 100)) + '%.'); }
   for (const u of S.units) if (u.own !== 'p') u.mp = maxMP(u);
   rivalsTurn();
@@ -82,7 +89,7 @@ export function endTurn() {
   }
 }
 
-export const movable = () => S.units.filter(u => u.own === 'p' && !u.inColony && !u.aboard && u.mp > 0 && !u.path && !u.sentry && !u.task);
+export const movable = () => S.units.filter(u => u.own === 'p' && !u.inColony && !u.aboard && !u.mission && u.mp > 0 && !u.path && !u.sentry && !u.task);
 
 export function serialize() { return JSON.stringify(S); }
 export function deserialize(txt: string): boolean {
@@ -90,6 +97,8 @@ export function deserialize(txt: string): boolean {
   try { o = JSON.parse(txt); } catch { return false; }
   if (!o || (o.v !== 2 && o.v !== 3) || !Array.isArray(o.map)) return false;
   o.v = SAVE_VERSION;
+  // merci aggiunte nelle versioni successive (cavalli, pellicce)
+  for (const g of GOODS) { if (o.market[g] == null) o.market[g] = BASEP[g]; for (const col of o.colonies) if (col.store[g] == null) col.store[g] = 0; }
   setState(o);
   // salvataggi vecchi: chi pescava senza molo viene riassegnato
   for (const col of S.colonies) for (const u of colWorkers(col)) {

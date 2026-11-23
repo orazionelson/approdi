@@ -149,3 +149,74 @@ describe('stabilità', () => {
     expect(deserialize('non json')).toBe(false);
   });
 });
+
+import { mountUnit, dismountUnit } from '../src/engine/colony';
+import { startTeaching, placeTreasure, collectTreasure, TEACH_TURNS } from '../src/engine/missions';
+import { maxMP, updateVis } from '../src/engine/state';
+import { HORSES_PER_RIDER } from '../src/engine/data';
+
+describe('cavalli ed esploratori', () => {
+  it('montare costa 25 cavalli, dà una casella in più e li restituisce entrando in colonia', () => {
+    newGame(5);
+    const [c, r] = coastalSite();
+    const col = makeColony('p', c, r); joinColony(addUnit('colono', c, r), col);
+    col.store.cavalli = 30;
+    const u = addUnit('colono', c, r); u.mp = 3;
+    expect(mountUnit(u)).toBeNull();
+    expect(col.store.cavalli).toBe(30 - HORSES_PER_RIDER);
+    expect(maxMP(u)).toBe(4);
+    const e = addUnit('colono', c, r, 'esploratore'); e.mp = 4;
+    expect(maxMP(e)).toBe(4);
+    expect(mountUnit(e)).toMatch(/cavalli/);
+    joinColony(u, col);
+    expect(u.mounted).toBeFalsy();
+    expect(col.store.cavalli).toBe(30);
+    dismountUnit(e);
+  });
+  it('la scuderia fa nascere cavalli usando il cibo in avanzo', () => {
+    newGame(5);
+    const [c, r] = coastalSite();
+    const col = makeColony('p', c, r); joinColony(addUnit('colono', c, r, 'agricoltore'), col);
+    col.b.scuderia = 1; col.store.cavalli = 10;
+    const before = col.store.cavalli;
+    endTurn();
+    if (calcColony(col).net.cibo > 0) expect(col.store.cavalli).toBeGreaterThan(before);
+    expect(col.store.cavalli).toBeGreaterThanOrEqual(before);
+  });
+  it('un esperto insegna per 3 turni, poi torna e il villaggio ricambia', () => {
+    newGame(9);
+    const v = S.villages[0]; v.ten.p = 60;
+    const u = addUnit('colono', v.c, v.r, 'fabbro');
+    const gold = S.gold, treasures = S.map.filter(t => t.treasure).length;
+    startTeaching(u, v);
+    expect(u.mission).toBeTruthy();
+    for (let i = 0; i < TEACH_TURNS; i++) endTurn();
+    expect(u.mission).toBeNull();
+    expect(v.taught).toBe(1);
+    expect(v.ten.p).toBeLessThan(60);
+    const pelts = S.colonies.filter(o => o.own === 'p').reduce((a, o) => a + (o.store.pellicce || 0), 0);
+    expect(S.gold > gold || pelts > 0 || S.map.filter(t => t.treasure).length > treasures).toBe(true);
+    expect(u.c !== v.c || u.r !== v.r).toBe(true);
+  });
+  it('un tesoro si raccoglie entrando nella casella', () => {
+    newGame(9);
+    const v = S.villages[0];
+    const p = placeTreasure(v.c, v.r, 400)!;
+    expect(p).toBeTruthy();
+    const u = addUnit('colono', p[0], p[1]);
+    const gold = S.gold;
+    collectTreasure(u);
+    expect(S.gold).toBe(gold + 400);
+    expect(T(p[0], p[1]).treasure).toBeFalsy();
+    updateVis();
+  });
+  it('i salvataggi precedenti ricevono le nuove merci', () => {
+    newGame(3);
+    const old = JSON.parse(serialize());
+    for (const col of old.colonies) { delete col.store.cavalli; delete col.store.pellicce; }
+    delete old.market.cavalli; delete old.market.pellicce;
+    expect(deserialize(JSON.stringify(old))).toBe(true);
+    for (const col of S.colonies) expect(col.store.cavalli).toBe(0);
+    expect(S.market.pellicce).toBeGreaterThan(0);
+  });
+});

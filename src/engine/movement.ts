@@ -4,6 +4,7 @@ import { idx, nbrs, dist, inb, type Pt } from './hex';
 import { S, T, maxMP, colonyAt, villageAt, isEmporio, shipAt, holdsUsed, passengers, addUnit, log, unitName, updateVis, revealRadius, type Unit, type Tile, type Village } from './state';
 import { foreignAt, isArmedU, atWar, ownerOf, resolveAttack, type Foreign } from './combat';
 import { emit } from './events';
+import { canTeach, startTeaching, collectTreasure, ruinOutcome, isScout, placeTreasure } from './missions';
 
 export const moveCost = (u: Unit, t: Tile) => u.type === 'nave' ? 1 : (TERR[t.t].cost || 1);
 
@@ -103,7 +104,11 @@ export function advance(u: Unit) {
     const cost = moveCost(u, t);
     if (u.mp < cost && u.mp < maxMP(u)) break;
     const v = villageAt(nc, nr);
-    if (v && u.type === 'colono') { u.path = null; u.mp = 0; if (u.aboard) u.aboard = 0; visitVillage(u, v); break; }
+    if (v && u.type === 'colono') {
+      u.path = null; u.mp = 0; if (u.aboard) u.aboard = 0;
+      if (canTeach(u, v)) startTeaching(u, v); else visitVillage(u, v);
+      break;
+    }
     if (u.type === 'colono' && TERR[t.t].water && t.seen) {
       const s = shipAt(nc, nr)!; step(u, nc, nr); u.aboard = s.id; u.mp = 0; u.path = null;
       log(unitName(u) + ' sale a bordo della ' + unitName(s) + '.'); break;
@@ -117,20 +122,26 @@ export function advance(u: Unit) {
 function enterTile(u: Unit) {
   const t = T(u.c, u.r);
   if (t.ruin && u.type === 'colono' && u.own === 'p') { t.ruin = 0; exploreRuin(u); }
+  if (t.treasure) collectTreasure(u);
   if (u.type === 'nave' && isEmporio(u.c, u.r)) u.path = null;
 }
 function exploreRuin(u: Unit) {
-  const x = Math.random();
-  if (x < .4) { const g = (6 + Math.floor(Math.random() * 20)) * 10; S.gold += g; log('Tra le rovine di un vecchio avamposto si trovano ' + g + ' monete.', u.c, u.r); }
-  else if (x < .6) { const n = addUnit('colono', u.c, u.r, Math.random() < .4 ? SKILL_KEYS[Math.floor(Math.random() * SKILL_KEYS.length)] : null); n.mp = 0; log('Tra le rovine vive un gruppo di naufraghi: ' + unitName(n) + ' si unisce a voi.', u.c, u.r); }
-  else if (x < .8) { revealRadius(u.c, u.r, 5); log('Su una mappa incisa nella pietra sono segnate le terre vicine.', u.c, u.r); }
-  else log('Le rovine sono vuote: qualcuno è passato prima di voi.', u.c, u.r);
+  const msg = ruinOutcome(u);
+  if (msg === 'naufraghi') {
+    const n = addUnit('colono', u.c, u.r, Math.random() < .4 ? SKILL_KEYS[Math.floor(Math.random() * SKILL_KEYS.length)] : null); n.mp = 0;
+    log('Tra le rovine vive un gruppo di naufraghi: ' + unitName(n) + ' si unisce a voi.', u.c, u.r);
+  } else log(msg, u.c, u.r);
 }
 function visitVillage(u: Unit, v: Village) {
   if (v.visited) { log('Il villaggio di ' + v.name + ' vi accoglie con cortesia, ma non ha altro da offrire.', v.c, v.r); return; }
-  v.visited = 1; const x = Math.random();
-  if (x < .4 && !u.skill) { u.skill = v.skill; log('Al villaggio di ' + v.name + ' il colono impara un mestiere: ora è ' + SKILL[v.skill].n.toLowerCase() + ' esperto.', v.c, v.r); }
-  else if (x < .75) { const g = (4 + Math.floor(Math.random() * 9)) * 10; S.gold += g; log('Il Popolo delle Maree di ' + v.name + ' vi offre doni per ' + g + ' monete.', v.c, v.r); }
+  v.visited = 1; const x = Math.random(), scout = isScout(u);
+  // esploratori e cavalieri vengono accolti come ambasciatori: doni più ricchi, a volte una mappa
+  if (scout && x < .25) {
+    const p = placeTreasure(v.c, v.r, (30 + Math.floor(Math.random() * 41)) * 10);
+    if (p) { log('Gli anziani di ' + v.name + ' affidano all’esploratore la mappa di un tesoro dimenticato.', p[0], p[1]); emit({ type: 'treasureMap', c: p[0], r: p[1] }); return; }
+  }
+  if (x < .4 && !u.skill && !scout) { u.skill = v.skill; log('Al villaggio di ' + v.name + ' il colono impara un mestiere: ora è ' + SKILL[v.skill].n.toLowerCase() + ' esperto.', v.c, v.r); }
+  else if (x < .75) { const g = (4 + Math.floor(Math.random() * 9)) * 10 * (scout ? 2 : 1); S.gold += g; log('Il Popolo delle Maree di ' + v.name + ' vi offre doni per ' + g + ' monete.', v.c, v.r); }
   else { revealRadius(v.c, v.r, 6); log('Gli anziani di ' + v.name + ' raccontano le terre attorno: la mappa si allarga.', v.c, v.r); }
 }
 

@@ -3,14 +3,14 @@
 export const W = 46, H = 32;
 export const GOAL = 400, GROW = 120, HOLDS = 4;
 
-export const GOODS = ['cibo', 'legno', 'minerale', 'fibra', 'assi', 'attrezzi', 'tessuti'] as const;
+export const GOODS = ['cibo', 'legno', 'minerale', 'fibra', 'assi', 'attrezzi', 'tessuti', 'cavalli', 'pellicce'] as const;
 export type Good = typeof GOODS[number];
 export type GoodMap = Partial<Record<Good, number>>;
 
-export const GN: Record<Good, string> = { cibo: 'Cibo', legno: 'Legname', minerale: 'Minerale', fibra: 'Fibra', assi: 'Assi', attrezzi: 'Attrezzi', tessuti: 'Tessuti' };
-export const GC: Record<Good, string> = { cibo: '#d9a92c', legno: '#8a5a33', minerale: '#7f8a96', fibra: '#d8d0b0', assi: '#c4874a', attrezzi: '#44515c', tessuti: '#a8456b' };
+export const GN: Record<Good, string> = { cibo: 'Cibo', legno: 'Legname', minerale: 'Minerale', fibra: 'Fibra', assi: 'Assi', attrezzi: 'Attrezzi', tessuti: 'Tessuti', cavalli: 'Cavalli', pellicce: 'Pellicce' };
+export const GC: Record<Good, string> = { cibo: '#d9a92c', legno: '#8a5a33', minerale: '#7f8a96', fibra: '#d8d0b0', assi: '#c4874a', attrezzi: '#44515c', tessuti: '#a8456b', cavalli: '#9a6b3f', pellicce: '#6e4a32' };
 /** Prezzo base all'Emporio, in oro per 100 unità. */
-export const BASEP: Record<Good, number> = { cibo: 60, legno: 70, minerale: 120, fibra: 140, assi: 240, attrezzi: 300, tessuti: 520 };
+export const BASEP: Record<Good, number> = { cibo: 60, legno: 70, minerale: 120, fibra: 140, assi: 240, attrezzi: 300, tessuti: 520, cavalli: 220, pellicce: 380 };
 
 export type TerrainKey = 'oceano' | 'mare' | 'prateria' | 'brughiera' | 'foresta' | 'palude' | 'colline' | 'montagna' | 'emporio';
 export interface TerrainDef { n: string; water?: boolean; cost?: number; y: GoodMap; col: string }
@@ -34,7 +34,7 @@ export const RES: Record<ResKey, { n: string; g: Good; a: number; col: string }>
   cotone: { n: 'Cotone selvatico', g: 'fibra', a: 3, col: '#ffffff' },
 };
 
-export type BuildingKey = 'falegnameria' | 'fucina' | 'tessitoria' | 'consiglio' | 'palizzata' | 'magazzino' | 'molo' | 'officine';
+export type BuildingKey = 'falegnameria' | 'fucina' | 'tessitoria' | 'consiglio' | 'palizzata' | 'magazzino' | 'molo' | 'scuderia' | 'officine';
 export interface BuildingDef { n: string; in?: Good; out?: Good; work?: boolean; start?: boolean; cost?: GoodMap; d: string }
 export const BLD: Record<BuildingKey, BuildingDef> = {
   falegnameria: { n: 'Falegnameria', in: 'legno', out: 'assi', work: true, start: true, d: 'Legname → Assi' },
@@ -44,11 +44,12 @@ export const BLD: Record<BuildingKey, BuildingDef> = {
   palizzata: { n: 'Palizzata', cost: { assi: 60 }, d: 'Raddoppia la difesa della colonia' },
   magazzino: { n: 'Magazzino', cost: { assi: 60 }, d: 'Capienza delle merci da 100 a 200' },
   molo: { n: 'Molo', cost: { assi: 40 }, d: 'Permette di pescare: senza molo i tratti di mare non si lavorano' },
+  scuderia: { n: 'Scuderia', cost: { assi: 40 }, d: 'Con almeno 2 cavalli in stalla, i cavalli si moltiplicano usando il cibo in avanzo' },
   officine: { n: 'Officine', cost: { assi: 80, attrezzi: 40 }, d: '+50% su falegnameria, fucina e tessitoria' },
 };
 export const BUILDING_KEYS = Object.keys(BLD) as BuildingKey[];
 
-export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore';
+export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore' | 'esploratore';
 export interface SkillDef { n: string; g?: Good; b?: BuildingKey; land?: boolean; water?: boolean; col: string }
 export const SKILL: Record<SkillKey, SkillDef> = {
   agricoltore: { n: 'Agricoltore', g: 'cibo', land: true, col: '#d9a92c' },
@@ -60,7 +61,10 @@ export const SKILL: Record<SkillKey, SkillDef> = {
   fabbro: { n: 'Fabbro', b: 'fucina', col: '#3b4650' },
   tessitore: { n: 'Tessitore', b: 'tessitoria', col: '#a8456b' },
   oratore: { n: 'Oratore', b: 'consiglio', col: '#1f7368' },
+  esploratore: { n: 'Esploratore', col: '#6b7f3a' },
 };
+/** Cavalli che servono per montare in sella, e che tornano nella stalla quando si smonta. */
+export const HORSES_PER_RIDER = 25;
 export const SKILL_KEYS = Object.keys(SKILL) as SkillKey[];
 
 export const COLONY_NAMES = ['Primo Approdo', 'Porto Ventoso', 'Cala Grigia', 'Lunafonda', 'Capo Mirto', 'Valsorgente', 'Rocca Salsa', 'Brezzamarina', 'Sette Pini', 'Punta Ambra', 'Riva Lenta', 'Fondoscuro', 'Altopiano', 'Ultima Luce'];

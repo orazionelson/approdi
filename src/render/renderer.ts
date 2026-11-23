@@ -7,7 +7,7 @@ import { isArmedU } from '../engine/combat';
 import { cam, view, flags, sc, toScreen, HEX, SQ3 } from './camera';
 import { glOn } from './terrain';
 import { displayPos, particles } from './anim';
-import { setCtx, hexPath, drawFlatTile, drawTileMarks, drawColony, drawVillage, drawEmporio, drawRuin, drawUnit, drawSite, label, COS, SIN } from './sprites';
+import { setCtx, hexPath, drawFlatTile, drawTileMarks, drawColony, drawVillage, drawEmporio, drawRuin, drawTreasure, drawUnit, drawSite, label, COS, SIN } from './sprites';
 import { ui, selUnit } from '../ui/state';
 
 let ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, dpr = 1;
@@ -54,7 +54,7 @@ export function render(t: number) {
   if (!gl) {
     if (s > 18) { ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { if (!T(c, r).seen) continue; const [x, y] = sc(c, r); hexPath(x, y, s); ctx.stroke(); } }
   }
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const tl = T(c, r); if (tl.seen && tl.ruin) { const [x, y] = sc(c, r); drawRuin(x, y, s); } }
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const tl = T(c, r); if (!tl.seen) continue; if (tl.ruin) { const [x, y] = sc(c, r); drawRuin(x, y, s); } if (tl.treasure) { const [x, y] = sc(c, r); drawTreasure(x, y, s); } }
   for (const v of S.villages) { if (!T(v.c, v.r).seen) continue; const [x, y] = sc(v.c, v.r); drawVillage(v, x, y, s); }
   if (T(S.emporio[0], S.emporio[1]).seen) { const [x, y] = sc(S.emporio[0], S.emporio[1]); drawEmporio(x, y, s); }
   if (!gl) {
@@ -71,7 +71,7 @@ export function render(t: number) {
   // unità, raggruppate per casella
   const groups = new Map<number, typeof S.units>();
   for (const u of S.units) {
-    if (u.inColony || u.aboard || u.task) continue;
+    if (u.inColony || u.aboard || u.task || u.mission) continue;
     if (u.own !== 'p' && !vis[idx(u.c, u.r)]) continue;
     const k = idx(u.c, u.r); if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(u);
   }

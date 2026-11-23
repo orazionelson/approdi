@@ -81,10 +81,32 @@ const RUIN = { ax: .5, ay: 220 / 288, w: 1.8 };
 
 const companyColor = (own: string) => own !== 'n' && own in FACT ? FACT[own as keyof typeof FACT].col : null;
 
+/** Cavallo disegnato in codice, usato finché non c'è l'immagine illustrata del cavaliere. */
+export function drawHorse(x: number, fy: number, s: number, face: number, t: number, moving: boolean, front: boolean) {
+  const k = s * 1.25, g = (moving && !reduceMotion) ? Math.sin(t / 80) * .06 : 0;
+  ctx.save(); ctx.translate(x, fy); ctx.scale(face * k, k);
+  const coat = '#6b4426', dark = '#3e2614';
+  ctx.lineCap = 'round';
+  const leg = (lx: number, sw: number, col: string) => { ctx.strokeStyle = col; ctx.lineWidth = .055; ctx.beginPath(); ctx.moveTo(lx, -.26); ctx.lineTo(lx + sw, -.02); ctx.stroke(); ctx.fillStyle = '#1e140c'; ctx.fillRect(lx + sw - .03, -.04, .06, .04); };
+  if (!front) {
+    leg(-.22, -g, dark); leg(.2, g, dark);
+    ctx.strokeStyle = dark; ctx.lineWidth = .05; ctx.beginPath(); ctx.moveTo(-.32, -.36); ctx.quadraticCurveTo(-.44, -.28, -.42, -.12); ctx.stroke();
+    ctx.restore(); return;
+  }
+  leg(-.16, g, coat); leg(.26, -g, coat);
+  const gr = ctx.createLinearGradient(0, -.5, 0, -.2); gr.addColorStop(0, '#8a5a34'); gr.addColorStop(1, coat);
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(0, -.34, .34, .13, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(.22, -.42); ctx.quadraticCurveTo(.3, -.62, .38, -.66); ctx.lineTo(.47, -.6); ctx.quadraticCurveTo(.4, -.48, .32, -.3); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(.45, -.6, .09, .05, .5, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#2a1a0e'; ctx.lineWidth = .035; ctx.beginPath(); ctx.moveTo(.24, -.44); ctx.quadraticCurveTo(.3, -.62, .37, -.68); ctx.stroke();
+  ctx.fillStyle = '#5a2e1a'; ctx.fillRect(-.12, -.47, .2, .08);
+  ctx.restore();
+}
 export function artPerson(u: Unit, x: number, y: number, s: number, t: number, dim: boolean): boolean {
+  if (u.mounted) return artRider(u, x, y, s, t, dim);
   const kind = u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono');
   const base = 'personaggi/' + kind;
-  let key = variant(base, u.id);
+  let key = variant(base, u.id) ?? (kind === 'esploratore' ? variant('personaggi/colono', u.id) : null);
   if (!key) return false;
   let bob = 0;
   if (isMoving(u.id) && !reduceMotion) {
@@ -103,6 +125,38 @@ export function artPerson(u: Unit, x: number, y: number, s: number, t: number, d
   ctx.lineWidth = Math.max(1.2, s * (rival ? .05 : .035)); ctx.beginPath(); ctx.ellipse(x, fy, s * .24, s * .075, 0, 0, 7); ctx.stroke();
   blit(im, x, fy - bob, s * PERSON.w, PERSON.ax, PERSON.ay, faceOf(u.id));
   ctx.restore();
+  return true;
+}
+
+const RIDER_W = PERSON.w * 1.3;
+/** In sella: immagine del cavaliere se c'è, altrimenti cavallo disegnato con sopra la figura illustrata. */
+function artRider(u: Unit, x: number, y: number, s: number, t: number, dim: boolean): boolean {
+  const rival = u.own !== 'p' && u.own !== 'n', face = faceOf(u.id), moving = isMoving(u.id), fy = y + s * .31;
+  const rk = variant(u.armed && imgs.has('personaggi/cavaliere_armato') ? 'personaggi/cavaliere_armato' : 'personaggi/cavaliere', u.id);
+  const pk = variant('personaggi/esploratore', u.id) ?? variant('personaggi/' + (u.armed ? 'milizia' : (u.skill ?? 'colono')), u.id) ?? variant('personaggi/colono', u.id);
+  if (!rk && !pk) return false;
+  ctx.save(); if (dim) ctx.globalAlpha = .72;
+  shadow(x + s * .04, fy + s * .02, s * .42, s * .1);
+  ctx.strokeStyle = rival ? FACT[u.own].col : 'rgba(240,234,214,.55)';
+  ctx.lineWidth = Math.max(1.2, s * (rival ? .05 : .035)); ctx.beginPath(); ctx.ellipse(x, fy, s * .38, s * .09, 0, 0, 7); ctx.stroke();
+  const bob = moving && !reduceMotion ? Math.abs(Math.sin(t / 80)) * s * .03 : 0;
+  if (rk) {
+    const im = rival ? tinted(rk, FACT[u.own].col) : get(rk);
+    if (im) blit(im, x, fy - bob, s * RIDER_W, PERSON.ax, PERSON.ay, face);
+  } else if (pk) {
+    const im = rival ? tinted(pk, FACT[u.own].col) : get(pk);
+    drawHorse(x, fy - bob, s, face, t, moving, false);
+    // il cavaliere siede: i piedi finiscono dietro il corpo del cavallo, disegnato dopo
+    if (im) blit(im, x - face * s * .05, fy - s * .3 - bob, s * PERSON.w * .82, PERSON.ax, PERSON.ay, face);
+    drawHorse(x, fy - bob, s, face, t, moving, true);
+  }
+  ctx.restore();
+  return true;
+}
+
+export function artTreasure(x: number, y: number, s: number): boolean {
+  const im = get('luoghi/tesoro'); if (!im) return false;
+  blit(im, x, y + s * .3, s * RUIN.w * .6, RUIN.ax, RUIN.ay);
   return true;
 }
 

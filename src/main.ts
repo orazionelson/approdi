@@ -45,6 +45,7 @@ on(e => {
     case 'attackPrompt': onAttackPrompt(e.unitId, e.c, e.r); break;
     case 'combat': { const [x, y] = wc(e.c, e.r); dust(x, y, 14, '200,200,200', 2); break; }
     case 'blocked': if (selUnit()?.id === e.id) toast('Percorso bloccato.'); break;
+    case 'treasureMap': toast('Mappa del tesoro: il punto è segnato sulla carta (tocca il messaggio nel registro).'); break;
     case 'gameOver': openModal(e.result === 'win' ? 'win' : 'lose', e.by ?? ''); break;
   }
 });

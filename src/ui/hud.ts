@@ -9,7 +9,9 @@ import {
 import { calcColony, canFound, goodsOfTile, tileYield, tname } from '../engine/colony';
 import { defenseOf, unitStr } from '../engine/combat';
 import { movable } from '../engine/game';
-import { HOLDS } from '../engine/data';
+import { HOLDS, HORSES_PER_RIDER } from '../engine/data';
+import { dist } from '../engine/hex';
+import { canTeach, TEACH_TURNS } from '../engine/missions';
 import { flags } from '../render/camera';
 import { ui, selUnit } from './state';
 import { renderModal } from './modals';
@@ -20,6 +22,12 @@ export const sw = (g: Good) => `<span class="sw" style="background:${GC[g]}"></s
 export function yieldsText(t: Tile) {
   const parts = goodsOfTile(t).map(g => GN[g] + ' ' + tileYield(t, g));
   return parts.join(' · ') || '—';
+}
+export function skillDesc(k: string) {
+  const sk = SKILL[k as keyof typeof SKILL];
+  if (k === 'esploratore') return 'Una casella in più a turno, vista più ampia; doni migliori dai villaggi e più fortuna nelle rovine';
+  if (sk.g) return 'Produce il doppio di ' + GN[sk.g].toLowerCase() + (sk.water ? ' in mare' : sk.land ? ' a terra' : '');
+  return 'Lavora il doppio in ' + BLD[sk.b!].n.toLowerCase();
 }
 export const dotColor = (skill: string | null, fallback = '#3a3a3a') => skill ? SKILL[skill as keyof typeof SKILL].col : fallback;
 
@@ -50,7 +58,10 @@ function unitPanel(su: NonNullable<ReturnType<typeof selUnit>>) {
         <div class="row"><button class="btn primary" data-act="end">Fine turno</button><button class="btn" data-act="cancelsite">Annulla cantiere</button></div>`;
     }
     if (su.armed) h += '<div class="hint">Milizia: difende la colonia in cui si trova. Tocca un nemico vicino per attaccarlo.</div>';
-    if (su.skill) { const sk = SKILL[su.skill]; h += `<div class="hint">${sk.g ? 'Produce il doppio di ' + GN[sk.g].toLowerCase() + (sk.water ? ' in mare' : sk.land ? ' a terra' : '') : 'Lavora il doppio in ' + BLD[sk.b!].n.toLowerCase()}.</div>`; }
+    if (su.mounted) h += '<div class="hint">A cavallo: una casella in più a turno e vista più ampia. Smonta in una colonia, dove i cavalli tornano nella stalla.</div>';
+    if (su.skill) h += `<div class="hint">${skillDesc(su.skill)}.</div>`;
+    const nearV = S.villages.find(v => dist(v.c, v.r, su.c, su.r) <= 3 && canTeach(su, v));
+    if (nearV) h += `<div class="hint">Entra nel villaggio di ${esc(nearV.name)} per insegnare il mestiere: resterai ${TEACH_TURNS} turni e il villaggio vi ricambierà.</div>`;
     h += '<div class="row">';
     if (ship) h += `<div class="hint" style="margin:0">Tocca una casella di terra vicina per sbarcare.</div>`;
     else if (col) h += `<button class="btn primary" data-act="join">Entra a lavorare a ${esc(col.name)}</button>`;
@@ -62,6 +73,8 @@ function unitPanel(su: NonNullable<ReturnType<typeof selUnit>>) {
     if (!ship && col) { const s = shipAt(su.c, su.r); if (s) h += `<button class="btn" data-act="board" data-id="${s.id}">Sali sulla nave</button>`; }
     if (col && !su.armed) h += `<button class="btn" data-act="arm" ${(col.store.attrezzi || 0) >= 50 ? '' : 'disabled'} title="Usa 50 attrezzi della colonia">Arma (50 attrezzi)</button>`;
     if (col && su.armed) h += `<button class="btn" data-act="disarm">Disarma</button>`;
+    if (col && !su.mounted) h += `<button class="btn" data-act="mount" ${(col.store.cavalli || 0) >= HORSES_PER_RIDER ? '' : 'disabled'} title="Usa ${HORSES_PER_RIDER} cavalli della colonia">Monta a cavallo (${HORSES_PER_RIDER} cavalli)</button>`;
+    if (col && su.mounted) h += `<button class="btn" data-act="dismount">Smonta</button>`;
     h += `<button class="btn" data-act="skip">Riposa <kbd>S</kbd></button>`;
     if (su.path) h += `<button class="btn" data-act="cancelpath">Annulla rotta</button>`;
     h += '</div>';
@@ -116,7 +129,7 @@ export function renderPanel() {
       if (fu.length) h += `<div class="label">Unità</div><div class="kv">${fu.map(u => `<span>${esc(unitName(u))}</span><span>forza ${unitStr(u)}</span>`).join('')}</div>`;
       if (fc) { /* già descritta */ }
       else if (isEmporio(c, r)) h += `<h2>Emporio della Compagnia</h2><div class="sub">Qui la nave vende le merci, compra provviste e recluta coloni.</div>`;
-      else if (v) { const m = mood(v.ten.p); h += `<h2>Villaggio di ${esc(v.name)}</h2><div class="sub">Popolo delle Maree · ${v.visited ? 'già visitato' : 'mai visitato: manda un colono'}</div><div class="kv"><span>Umore verso di voi</span><span class="${m[2]}">${m[1]} (${Math.round(v.ten.p)})</span></div>`; }
+      else if (v) { const m = mood(v.ten.p); h += `<h2>Villaggio di ${esc(v.name)}</h2><div class="sub">Popolo delle Maree · ${v.visited ? 'già visitato' : 'mai visitato: manda un colono'}</div>${v.taught ? '<div class="sub">Ha imparato un mestiere dai vostri coloni.</div>' : ''}<div class="kv"><span>Umore verso di voi</span><span class="${m[2]}">${m[1]} (${Math.round(v.ten.p)})</span></div>`; }
       else h += `<h2>${tname(t)}</h2>`;
       const site = S.units.find(u => u.task && u.c === c && u.r === r && (u.own === 'p' || vis[idx(c, r)]));
       if (site) h += `<div class="hint">Cantiere di ${FACT[site.own].n}: qui sorgerà una colonia al prossimo turno.</div>`;
@@ -129,6 +142,7 @@ export function renderPanel() {
         h += '</div>';
       }
       if (t.ruin) h += `<div class="hint">Rovine di un avamposto: un colono può esplorarle.</div>`;
+      if (t.treasure) h += `<div class="hint">Qui è sepolto un tesoro dimenticato: manda un colono a prenderlo.</div>`;
     }
   } else {
     const n = movable().length;

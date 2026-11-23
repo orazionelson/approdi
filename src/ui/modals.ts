@@ -5,7 +5,7 @@ import { S, T, U, C, villageAt, mapUnitsAt, shipAt, passengers, holdsUsed, roomF
 import { calcColony, centerOut, capOf, workerTileOut, goodsOfTile, bldWorkers, canAfford, tname } from '../engine/colony';
 import { foreignAt, ownerOf, odds, defenseOf, isArmedU, relLabel, PEACE_COST } from '../engine/combat';
 import { ui } from './state';
-import { $, esc, sw, yieldsText, dotColor } from './hud';
+import { $, esc, sw, yieldsText, dotColor, skillDesc } from './hud';
 
 export function openModal(kind: NonNullable<typeof ui.modal>, arg: number | string | null = null) {
   ui.modal = kind; ui.modalArg = arg; ui.picked = null;
@@ -107,7 +107,7 @@ function marketHTML(ship: Unit) {
   h += `<div class="buildrow"><div><b>Colono</b><small>Lavora qualsiasi terreno o edificio</small></div><button class="btn small primary" data-act="recruit" data-s="" ${S.gold >= colonistPrice() && !full ? '' : 'disabled'}>${colonistPrice()} oro</button></div>`;
   for (const k of SKILL_KEYS) {
     const sk = SKILL[k];
-    h += `<div class="buildrow"><div><b>${sk.n} esperto</b><small>${sk.g ? 'Doppio ' + GN[sk.g].toLowerCase() + (sk.water ? ' in mare' : sk.land ? ' a terra' : '') : 'Doppio in ' + BLD[sk.b!].n.toLowerCase()}</small></div><button class="btn small" data-act="recruit" data-s="${k}" ${S.gold >= expertPrice() && !full ? '' : 'disabled'}>${expertPrice()} oro</button></div>`;
+    h += `<div class="buildrow"><div><b>${sk.n} esperto</b><small>${skillDesc(k)}</small></div><button class="btn small" data-act="recruit" data-s="${k}" ${S.gold >= expertPrice() && !full ? '' : 'disabled'}>${expertPrice()} oro</button></div>`;
   }
   h += `</div>${full ? '<p class="neg">Stive piene: libera spazio per imbarcare altri coloni.</p>' : ''}<p class="meta">Ogni recluta alza il prezzo delle successive di 40 oro.</p></div></div></div>`;
   return h;
@@ -122,6 +122,8 @@ function helpHTML(intro: boolean) {
   <p><b>Esplorare.</b> I villaggi del Popolo delle Maree insegnano mestieri e fanno doni. Le rovine possono nascondere oro, naufraghi o mappe.</p>
   <p><b>Rivali.</b> Casa Velmar e la Lega di Ostro colonizzano le stesse terre e puntano alla stessa Carta: se ci arrivano prima, perdete. Fondare colonie vicino alle loro peggiora i rapporti, fino alla guerra. Dal pannello Diplomazia potete dichiarare guerra o comprare la pace.</p>
   <p><b>Nativi.</b> Ogni colonia vicina a un villaggio ne aumenta la tensione. Oltre la soglia «Irritati» i guerrieri razziano merci o incendiano edifici. I doni (100 oro, dal pannello Diplomazia) calmano gli animi.</p>
+  <p><b>Esploratori e cavalli.</b> L’esploratore si muove di una casella in più e vede più lontano; nelle rovine trova sempre qualcosa e i villaggi gli affidano doni migliori, a volte la mappa di un tesoro. I cavalli si comprano all’Emporio e, in una colonia con la Scuderia, si moltiplicano usando il cibo in avanzo. Con 25 cavalli qualunque colono monta in sella: una casella in più, vista più ampia, e una milizia a cavallo combatte con forza 3.</p>
+  <p><b>Insegnare ai villaggi.</b> Un esperto che entra in un villaggio vi resta tre turni a insegnare il suo mestiere. Poi torna, la tensione cala e il villaggio vi ringrazia con oro, pellicce o la mappa di un tesoro dimenticato.</p>
   <p><b>Difesa.</b> Un colono fuori dalle mura si arma con 50 attrezzi e diventa milizia (forza 2). Una colonia senza milizie resiste con forza 1, la palizzata raddoppia la difesa. Colline, foreste e paludi danno +50% a chi difende, le montagne +100%. Una colonia senza difensori sconfitta passa al vincitore.</p>
   <p class="meta">Tasti: N prossima unità · F fonda · S riposa · D diplomazia · Invio fine turno · Esc chiudi. La partita si salva da sola a ogni turno, solo in questo browser.</p>
   <div style="display:flex;justify-content:flex-end"><button class="btn primary" data-act="close">${intro ? 'Salpa' : 'Chiudi'}</button></div></div>`;

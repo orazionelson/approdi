@@ -8,7 +8,8 @@ import { findPath, advance } from './movement';
 export function nativesTurn() {
   for (const v of S.villages) {
     for (const f of COMPANIES) {
-      let add = -.4;
+      // un villaggio a cui avete insegnato un mestiere dimentica prima i torti
+      let add = f === 'p' && v.taught ? -.8 : -.4;
       for (const o of S.colonies) if (o.own === f) { const d = dist(o.c, o.r, v.c, v.r); if (d <= 5) add += (6 - d) * .3; }
       for (const u of S.units) if (u.own === f && isArmedU(u) && !u.inColony && dist(u.c, u.r, v.c, v.r) <= 1) add += 2;
       v.ten[f] = Math.max(0, Math.min(100, (v.ten[f] || 0) + add));

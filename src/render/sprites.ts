@@ -5,7 +5,7 @@ import { hash2 } from '../engine/noise';
 import { cam } from './camera';
 import { rises, RISE_MS, ease, clamp01, dust, sites, faceOf, isMoving } from './anim';
 import { drawPerson, drawShip, setPeopleCtx } from './people';
-import { setArtCtx, artPerson, artShip, artColony, artVillage, artEmporio, artRuin, artSite } from './art';
+import { setArtCtx, artPerson, artShip, artColony, artVillage, artEmporio, artRuin, artSite, artTreasure, drawHorse } from './art';
 import { reduceMotion } from './terrain';
 
 let ctx: CanvasRenderingContext2D;
@@ -138,6 +138,16 @@ export function drawEmporio(x: number, y: number, s: number) {
   ctx.fillStyle = '#c4523b'; ctx.beginPath(); ctx.moveTo(x, y - s * 1.05); ctx.lineTo(x + s * .3, y - s * .97); ctx.lineTo(x, y - s * .88); ctx.fill();
   if (s > 14) label('Emporio', x, y + s * .62, Math.max(10, s * .34), '#ffe9b0');
 }
+export function drawTreasure(x: number, y: number, s: number) {
+  if (artTreasure(x, y, s)) return;
+  const k = s * .5, bx = x + s * .1, by = y + s * .2;
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(bx, by + k * .05, k * .55, k * .14, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#6b4426'; ctx.strokeStyle = '#2a1a0e'; ctx.lineWidth = Math.max(1, k * .06);
+  ctx.fillRect(bx - k * .45, by - k * .45, k * .9, k * .45); ctx.strokeRect(bx - k * .45, by - k * .45, k * .9, k * .45);
+  ctx.fillStyle = '#e8c24a'; ctx.beginPath(); ctx.ellipse(bx, by - k * .45, k * .4, k * .13, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#c9a13a'; ctx.fillRect(bx - k * .45, by - k * .3, k * .9, k * .07);
+  ctx.fillStyle = '#ffe9a0'; ctx.beginPath(); ctx.arc(bx + k * .2, by - k * .62, k * .06, 0, 7); ctx.fill();
+}
 export function drawRuin(x: number, y: number, s: number) {
   if (artRuin(x, y, s)) return;
   ctx.fillStyle = '#d8d2c4'; ctx.strokeStyle = '#4a463e'; ctx.lineWidth = Math.max(1, s * .04);
@@ -153,12 +163,15 @@ export function drawUnit(u: Unit, x: number, y: number, s: number, count: number
     if (n && s > 14) { ctx.fillStyle = '#1f7368'; ctx.beginPath(); ctx.arc(x - s * .5, y - s * .55, s * .17, 0, 7); ctx.fill(); label(String(n), x - s * .5, y - s * .55, Math.max(9, s * .24)); }
   } else {
     const own = u.own || 'p', foe = own !== 'p' && own !== 'n';
-    if (!artPerson(u, x, y, s, t, dim)) drawPerson(x, y, s * .95, {
+    const drawn = artPerson(u, x, y, s, t, dim);
+    if (!drawn && u.mounted) drawHorse(x, y + s * .31, s, faceOf(u.id), t, isMoving(u.id), false);
+    if (!drawn) drawPerson(x, y - (u.mounted ? s * .22 : 0), s * .95, {
       id: u.id, skill: u.skill, armed: !!u.armed, warrior: u.type === 'guerriero',
       faction: foe ? FACT[own].col : null,
       base: foe ? FACT[own].col : own === 'n' ? '#8a5a33' : '#e9e2cf',
       face: faceOf(u.id), walk: isMoving(u.id) && !reduceMotion ? t / 70 : null, dim,
     });
+    if (!drawn && u.mounted) drawHorse(x, y + s * .31, s, faceOf(u.id), t, isMoving(u.id), true);
   }
   if (count > 1 && s > 14) { ctx.fillStyle = '#c4523b'; ctx.beginPath(); ctx.arc(x + s * .36, y - s * .32, s * .16, 0, 7); ctx.fill(); label(String(count), x + s * .36, y - s * .32, Math.max(9, s * .24)); }
 }

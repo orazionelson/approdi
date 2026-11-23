@@ -9,7 +9,7 @@ import { emit } from './events';
 export type Foreign = { k: 'col'; col: Colony } | { k: 'vil'; v: Village } | { k: 'unit'; us: Unit[] };
 
 export const isArmedU = (u: Unit) => u.type === 'guerriero' || (u.type === 'colono' && !!u.armed);
-export const unitStr = (u: Unit) => isArmedU(u) ? 2 : 1;
+export const unitStr = (u: Unit) => isArmedU(u) ? (u.mounted ? 3 : 2) : 1;
 export function terrBonus(c: number, r: number) {
   const t = T(c, r).t;
   return t === 'montagna' ? 2 : (t === 'colline' || t === 'foresta' || t === 'palude') ? 1.5 : 1;
