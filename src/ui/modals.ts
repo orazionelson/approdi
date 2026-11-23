@@ -125,6 +125,7 @@ function helpHTML(intro: boolean) {
   <p><b>Esploratori e cavalli.</b> L’esploratore si muove di una casella in più e vede più lontano; nelle rovine trova sempre qualcosa e i villaggi gli affidano doni migliori, a volte la mappa di un tesoro. I cavalli si comprano all’Emporio e, in una colonia con la Scuderia, si moltiplicano usando il cibo in avanzo. Con 25 cavalli qualunque colono monta in sella: una casella in più, vista più ampia, e una milizia a cavallo combatte con forza 3.</p>
   <p><b>Insegnare ai villaggi.</b> Un esperto che entra in un villaggio vi resta tre turni a insegnare il suo mestiere. Poi torna, la tensione cala e il villaggio vi ringrazia con oro, pellicce o la mappa di un tesoro dimenticato.</p>
   <p><b>Difesa.</b> Un colono fuori dalle mura si arma con 50 attrezzi e diventa milizia (forza 2). Una colonia senza milizie resiste con forza 1, la palizzata raddoppia la difesa. Colline, foreste e paludi danno +50% a chi difende, le montagne +100%. Una colonia senza difensori sconfitta passa al vincitore.</p>
+  <p><b>Suoni.</b> Musica ed effetti si accendono e si spengono separatamente dal Menu.</p>
   <p class="meta">Tasti: N prossima unità · F fonda · S riposa · D diplomazia · Invio fine turno · Esc chiudi. La partita si salva da sola a ogni turno, solo in questo browser.</p>
   <div style="display:flex;justify-content:flex-end"><button class="btn primary" data-act="close">${intro ? 'Salpa' : 'Chiudi'}</button></div></div>`;
 }

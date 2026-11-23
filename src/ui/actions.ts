@@ -10,6 +10,7 @@ import { sell, buy, recruit } from '../engine/market';
 import { updateVis } from '../engine/state';
 import { cam, centerOn, ensureVisible, flags, pickHex, zoomAt, view } from '../render/camera';
 import { inb } from '../engine/hex';
+import { play, audio, setMusic, setSfx, unlockAudio } from '../audio/sound';
 import { settings, setSeaAnim } from '../render/terrain';
 import { ui, selUnit } from './state';
 import { refresh, renderLog, toast, $ } from './hud';
@@ -49,6 +50,7 @@ export const founded: number[] = [];
 export function endTurnUI() {
   if (ui.modal !== 'win' && ui.modal !== 'lose') closeModal();
   founded.length = 0;
+  play('endTurn');
   endTurn();
   save(true);
   const col = founded.length ? C(founded[founded.length - 1]) : undefined;
@@ -88,7 +90,7 @@ export function tap(sx: number, sy: number) {
   if (su && !(su.c === c && su.r === r)) {
     const others = here.filter(u => u !== su);
     const boarding = su.type === 'colono' && TERR[t.t].water && here.some(x => x.type === 'nave');
-    if (others.length && !col && !boarding) { ui.sel = { kind: 'unit', id: others[0].id }; others[0].sentry = 0; refresh(); return; }
+    if (others.length && !col && !boarding) { ui.sel = { kind: 'unit', id: others[0].id }; others[0].sentry = 0; play('select'); refresh(); return; }
     moveSelected(su, c, r); return;
   }
   if (su && su.c === c && su.r === r && !su.aboard) {
@@ -97,7 +99,7 @@ export function tap(sx: number, sy: number) {
     refresh(); return;
   }
   if (col) { ui.sel = { kind: 'colony', id: col.id }; refresh(); return; }
-  if (here.length) { const u = here.find(x => x.mp > 0) || here[0]; ui.sel = { kind: 'unit', id: u.id }; u.sentry = 0; refresh(); return; }
+  if (here.length) { const u = here.find(x => x.mp > 0) || here[0]; ui.sel = { kind: 'unit', id: u.id }; u.sentry = 0; play('select'); refresh(); return; }
   ui.sel = { kind: 'tile', c, r }; refresh();
 }
 export function hover(sx: number, sy: number) {
@@ -133,8 +135,8 @@ export function initActions() {
       case 'sel': { ui.sel = { kind: 'unit', id }; const u = U(id); if (u) u.sentry = 0; refresh(); break; }
       case 'next': selectNext(false); refresh(); break;
       case 'end': endTurnUI(); break;
-      case 'opencol': openModal('colony', id); break;
-      case 'market': if (su) openModal('market', su.id); break;
+      case 'opencol': play('open'); openModal('colony', id); break;
+      case 'market': if (su) { play('coin'); openModal('market', su.id); } break;
       case 'diplo': openModal('diplo'); break;
       case 'close': closeModal(); refresh(); break;
       case 'donew': startNewGame(); openModal('intro'); break;
@@ -150,12 +152,12 @@ export function initActions() {
       case 'good': { e.stopPropagation(); const u = U(id); if (u) setJobGood(u, el.dataset.g as Good); refresh(); break; }
       case 'leave': { const u = ui.picked ? U(ui.picked) : undefined; if (u) { const err = leaveColony(u); if (err) toast(err); } ui.picked = null; refresh(); break; }
       case 'boardp': { const u = ui.picked ? U(ui.picked) : undefined, s = colM ? shipAt(colM.c, colM.r) : undefined; if (u && s) { const err = boardShip(u, s); if (err) toast(err); } ui.picked = null; refresh(); break; }
-      case 'build': if (colM) { build(colM, el.dataset.b as BuildingKey); refresh(); } break;
+      case 'build': if (colM) { if (build(colM, el.dataset.b as BuildingKey)) play('build'); refresh(); } break;
       case 'load': if (colM) { loadCargo(colM, el.dataset.g as Good); refresh(); } break;
       case 'unload': if (colM) { if (unloadCargo(colM, el.dataset.g as Good)) toast('Oltre la capienza: l’eccesso andrà perso a fine turno.'); refresh(); } break;
-      case 'sell': { const s = U(ui.modalArg as number); if (s) { sell(s, el.dataset.g as Good, s.cargo?.[el.dataset.g as Good] || 0); refresh(); } break; }
-      case 'buy': { const s = U(ui.modalArg as number); if (s) { const err = buy(s, el.dataset.g as Good, 100); if (err) toast(err); refresh(); } break; }
-      case 'recruit': { const s = U(ui.modalArg as number); if (s) { const err = recruit(s, (el.dataset.s || null) as SkillKey | null); if (err) toast(err); refresh(); } break; }
+      case 'sell': { const s = U(ui.modalArg as number); if (s) { sell(s, el.dataset.g as Good, s.cargo?.[el.dataset.g as Good] || 0); play('coin'); refresh(); } break; }
+      case 'buy': { const s = U(ui.modalArg as number); if (s) { const err = buy(s, el.dataset.g as Good, 100); if (err) toast(err); else play('coin'); refresh(); } break; }
+      case 'recruit': { const s = U(ui.modalArg as number); if (s) { const err = recruit(s, (el.dataset.s || null) as SkillKey | null); if (err) toast(err); else play('recruit'); refresh(); } break; }
       case 'war': declareWar(el.dataset.f as Rival); refresh(); break;
       case 'peace': { const err = makePeace(el.dataset.f as Rival); if (err) toast(err); refresh(); break; }
       case 'gift': { const err = giftVillage(el.dataset.v!); if (err) toast(err); refresh(); break; }
@@ -196,6 +198,10 @@ export function initActions() {
   const seaLabel = () => { $('mSea').textContent = 'Mare animato: ' + (settings.seaAnim ? 'sì' : 'no'); };
   seaLabel();
   $('mSea').onclick = () => { setSeaAnim(!settings.seaAnim); seaLabel(); flags.dirty = true; };
+  const audioLabels = () => { $('mMusic').textContent = 'Musica: ' + (audio.music ? 'sì' : 'no'); $('mSfx').textContent = 'Effetti sonori: ' + (audio.sfx ? 'sì' : 'no'); };
+  audioLabels();
+  $('mMusic').onclick = () => { unlockAudio(); setMusic(!audio.music); audioLabels(); };
+  $('mSfx').onclick = () => { unlockAudio(); setSfx(!audio.sfx); audioLabels(); play('select'); };
   document.addEventListener('pointerdown', e => { if (!(e.target as HTMLElement).closest('.menuwrap')) closeMenu(); });
 }
 export function closeMenu() { $('menu').hidden = true; $('bMenu').setAttribute('aria-expanded', 'false'); }

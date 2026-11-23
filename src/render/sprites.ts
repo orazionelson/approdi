@@ -7,6 +7,7 @@ import { rises, RISE_MS, ease, clamp01, dust, sites, faceOf, isMoving } from './
 import { drawPerson, drawShip, setPeopleCtx } from './people';
 import { setArtCtx, artPerson, artShip, artColony, artVillage, artEmporio, artRuin, artSite, artTreasure, drawHorse } from './art';
 import { reduceMotion } from './terrain';
+import { play } from '../audio/sound';
 
 let ctx: CanvasRenderingContext2D;
 export function setCtx(c: CanvasRenderingContext2D) { ctx = c; setPeopleCtx(c); setArtCtx(c); }
@@ -215,6 +216,7 @@ export function drawSite(u: Unit, x: number, y: number, s: number, t: number) {
     const hit = Math.floor((t - t0 - .78 * PERIOD) / PERIOD);
     if (hit >= 0 && lastHit.get(u.id) !== hit) {
       lastHit.set(u.id, hit);
+      if (u.own === 'p') play('hammer', .55);
       dust((fx - fw / 2) / cam.z + cam.x, fy / cam.z + cam.y, 3, '170,140,96', .7);
     }
   }

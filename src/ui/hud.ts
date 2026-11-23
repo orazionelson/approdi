@@ -15,6 +15,7 @@ import { canTeach, TEACH_TURNS } from '../engine/missions';
 import { flags } from '../render/camera';
 import { ui, selUnit } from './state';
 import { renderModal } from './modals';
+import { play } from '../audio/sound';
 
 export const $ = (id: string) => document.getElementById(id)!;
 export const esc = (s: unknown) => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
@@ -34,7 +35,7 @@ export const dotColor = (skill: string | null, fallback = '#3a3a3a') => skill ? 
 let toastT = 0;
 export function toast(m: string) {
   if (!m) return;
-  const t = $('toast'); t.textContent = m; t.hidden = false;
+  const t = $('toast'); t.textContent = m; t.hidden = false; play('error');
   clearTimeout(toastT); toastT = window.setTimeout(() => t.hidden = true, 2400);
 }
 export function refresh() { renderTop(); renderPanel(); if (ui.modal) renderModal(); flags.dirty = true; }
