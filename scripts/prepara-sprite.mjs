@@ -29,6 +29,7 @@ const KINDS = {
 // hue in gradi (0–360); sat minima o satMax massima, val minima, tra 0 e 1. Vale anche per le varianti (milizia_2…).
 const AUTO_MASK = {
   milizia: { hue: [195, 255], sat: .15, val: .08, what: 'la giubba blu' },
+  cavaliere_armato: { hue: [195, 255], sat: .15, val: .08, what: 'la giubba blu' },
   // bandiere bianche: chiare, poco sature, nella parte alta del soggetto (top = frazione dell'altezza)
   veliero: { satMax: .16, val: .55, top: .16, blob: true, what: 'la bandiera' },
   colonia_1: { satMax: .16, val: .55, top: .22, blob: true, what: 'la bandiera' },
