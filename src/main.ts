@@ -2,7 +2,7 @@
 import './styles.css';
 import { S, U, C, isVisible } from './engine/state';
 import { on } from './engine/events';
-import { initTerrain, resizeTerrain, drawTerrain, glOn, reduceMotion } from './render/terrain';
+import { initTerrain, resizeTerrain, drawTerrain, glOn, reduceMotion, seaMoving } from './render/terrain';
 import { initOverlay, resizeOverlay, render } from './render/renderer';
 import { flags, clampCam, wc } from './render/camera';
 import { stepAnims, busy, queueMove, startRise, startSite, dust } from './render/anim';
@@ -59,7 +59,7 @@ function frame(t: number) {
   stepAnims(t);
   const sitesOnScreen = !!S && S.units.some(u => u.task);
   const animating = busy() || (sitesOnScreen && !reduceMotion);
-  if (glOn() && S && (flags.dirty || animating || (!reduceMotion && t - lastGL > 33))) { drawTerrain(t); lastGL = t; }
+  if (glOn() && S && (flags.dirty || (seaMoving() && t - lastGL > 33))) { drawTerrain(t); lastGL = t; }
   if (flags.dirty || animating) render(t);
   requestAnimationFrame(frame);
 }

@@ -11,6 +11,11 @@ const U: Record<string, WebGLUniformLocation | null> = {};
 export const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const glOn = () => !!gl;
+/** Il mare animato è un'opzione, spenta di partenza: il movimento continuo può dare fastidio. */
+export const settings = { seaAnim: false };
+try { settings.seaAnim = localStorage.getItem('approdi.seaAnim') === '1'; } catch { /* nessuna memoria disponibile */ }
+export function setSeaAnim(on: boolean) { settings.seaAnim = on; try { localStorage.setItem('approdi.seaAnim', on ? '1' : '0'); } catch { /* ignora */ } }
+export const seaMoving = () => settings.seaAnim && !reduceMotion;
 
 export function initTerrain(c: HTMLCanvasElement, onLost: () => void): boolean {
   canvas = c;
@@ -54,9 +59,10 @@ export function uploadTiles() {
 }
 export function drawTerrain(t: number) {
   if (!gl || !S) return;
+  uploadTiles();
   gl.viewport(0, 0, canvas.width, canvas.height);
   gl.uniform2f(U.uCam, cam.x, cam.y); gl.uniform1f(U.uZoom, cam.z);
   gl.uniform2f(U.uRes, canvas.width, canvas.height); gl.uniform1f(U.uPR, canvas.width / Math.max(1, canvas.clientWidth));
-  gl.uniform1f(U.uTime, reduceMotion ? 0 : t / 1000); gl.uniform2f(U.uMap, W, H); gl.uniform1i(U.uSeed, S.seed % 100000);
+  gl.uniform1f(U.uTime, seaMoving() ? t / 1000 : 0); gl.uniform2f(U.uMap, W, H); gl.uniform1i(U.uSeed, S.seed % 100000);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }

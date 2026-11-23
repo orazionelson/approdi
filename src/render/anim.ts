@@ -16,7 +16,12 @@ export const RISE_MS = 1600;
 let clock = 0;
 export const now = () => clock;
 
+/** direzione in cui guarda ogni unità: 1 verso est, -1 verso ovest */
+const facing = new Map<number, number>();
+export const faceOf = (id: number) => facing.get(id) ?? 1;
 export function queueMove(id: number, from: Pt, to: Pt) {
+  const dx = wc(to[0], to[1])[0] - wc(from[0], from[1])[0];
+  if (Math.abs(dx) > 1) facing.set(id, dx > 0 ? 1 : -1);
   if (reduceMotion) return;
   let m = movers.get(id);
   if (!m) { const [x, y] = wc(from[0], from[1]); m = { x, y, q: [] }; movers.set(id, m); }

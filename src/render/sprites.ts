@@ -1,14 +1,14 @@
 // Sprite disegnati su canvas 2D, sopra il terreno.
-import { TERR, RES, SKILL, FACT, mood } from '../engine/data';
+import { TERR, RES, FACT, mood } from '../engine/data';
 import { S, colWorkers, passengers, type Unit, type Colony, type Village, type Tile } from '../engine/state';
-import { isArmedU } from '../engine/combat';
 import { hash2 } from '../engine/noise';
 import { cam } from './camera';
-import { rises, RISE_MS, ease, clamp01, dust, sites } from './anim';
+import { rises, RISE_MS, ease, clamp01, dust, sites, faceOf, isMoving } from './anim';
+import { drawPerson, drawShip, setPeopleCtx } from './people';
 import { reduceMotion } from './terrain';
 
 let ctx: CanvasRenderingContext2D;
-export function setCtx(c: CanvasRenderingContext2D) { ctx = c; }
+export function setCtx(c: CanvasRenderingContext2D) { ctx = c; setPeopleCtx(c); }
 
 const COS: number[] = [], SIN: number[] = [];
 for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); COS.push(Math.cos(a)); SIN.push(Math.sin(a)); }
@@ -138,54 +138,20 @@ export function drawRuin(x: number, y: number, s: number) {
   ctx.fillRect(x - s * .3, y + s * .15, s * .6, s * .07); ctx.strokeRect(x - s * .3, y + s * .15, s * .6, s * .07);
 }
 
-interface FigureOpts { tunic: string; base: string; warrior?: boolean; armed?: boolean; hammer?: number | null }
-/** Omino: base colorata della fazione, gambe, tunica, testa, cappello o piuma. */
-function figure(x: number, y: number, k: number, o: FigureOpts) {
-  ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(x + k * .05, y + k * .36, k * .32, k * .11, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = o.base; ctx.lineWidth = Math.max(1.5, k * .07); ctx.beginPath(); ctx.ellipse(x, y + k * .33, k * .29, k * .1, 0, 0, 7); ctx.stroke();
-  ctx.strokeStyle = '#2a2119'; ctx.lineWidth = Math.max(1.5, k * .08); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x - k * .07, y + k * .08); ctx.lineTo(x - k * .09, y + k * .31); ctx.moveTo(x + k * .07, y + k * .08); ctx.lineTo(x + k * .09, y + k * .31); ctx.stroke();
-  const g = ctx.createLinearGradient(x - k * .2, 0, x + k * .2, 0);
-  g.addColorStop(0, shade(o.tunic, .22)); g.addColorStop(1, shade(o.tunic, -.35));
-  ctx.fillStyle = g; ctx.strokeStyle = '#1d1813'; ctx.lineWidth = Math.max(1, k * .035);
-  ctx.beginPath(); ctx.moveTo(x - k * .13, y - k * .2); ctx.lineTo(x + k * .13, y - k * .2); ctx.lineTo(x + k * .19, y + k * .12); ctx.lineTo(x - k * .19, y + k * .12); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = o.warrior ? '#b7835a' : '#e2b98f'; ctx.beginPath(); ctx.arc(x, y - k * .31, k * .1, 0, 7); ctx.fill(); ctx.stroke();
-  if (o.warrior) { ctx.fillStyle = '#c4523b'; ctx.beginPath(); ctx.ellipse(x + k * .06, y - k * .47, k * .035, k * .11, .35, 0, 7); ctx.fill(); }
-  else { ctx.fillStyle = '#2a2119'; ctx.beginPath(); ctx.ellipse(x, y - k * .37, k * .17, k * .04, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x, y - k * .39, k * .08, Math.PI, 0); ctx.fill(); }
-  if (o.armed) {
-    ctx.strokeStyle = '#4a3420'; ctx.lineWidth = Math.max(1.5, k * .05); ctx.beginPath(); ctx.moveTo(x + k * .12, y + k * .14); ctx.lineTo(x + k * .3, y - k * .48); ctx.stroke();
-    ctx.strokeStyle = '#a9b2b8'; ctx.lineWidth = Math.max(1, k * .03); ctx.beginPath(); ctx.moveTo(x + k * .25, y - k * .3); ctx.lineTo(x + k * .3, y - k * .48); ctx.stroke();
-  }
-  if (o.hammer != null) {
-    // braccio con martello che ruota attorno alla spalla
-    const sx = x + k * .1, sy = y - k * .14, a = o.hammer, len = k * .26;
-    const hx = sx + Math.cos(a) * len, hy = sy + Math.sin(a) * len;
-    ctx.strokeStyle = shade(o.tunic, -.2); ctx.lineWidth = Math.max(1.5, k * .07); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(hx, hy); ctx.stroke();
-    const hx2 = hx + Math.cos(a) * k * .14, hy2 = hy + Math.sin(a) * k * .14;
-    ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = Math.max(1.2, k * .035); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx2, hy2); ctx.stroke();
-    ctx.save(); ctx.translate(hx2, hy2); ctx.rotate(a + Math.PI / 2); ctx.fillStyle = '#5d646a'; ctx.fillRect(-k * .07, -k * .035, k * .14, k * .07); ctx.restore();
-  }
-}
-export function drawUnit(u: Unit, x: number, y: number, s: number, count: number, selected: boolean) {
+export function drawUnit(u: Unit, x: number, y: number, s: number, count: number, selected: boolean, t: number) {
+  const dim = u.mp <= 0 && u.own === 'p' && !selected;
   if (u.type === 'nave') {
-    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + s * .3, s * .5, s * .12, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#7a4b2a'; ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = Math.max(1, s * .05); ctx.beginPath();
-    ctx.moveTo(x - s * .5, y + s * .08); ctx.lineTo(x + s * .5, y + s * .08); ctx.lineTo(x + s * .34, y + s * .3); ctx.lineTo(x - s * .34, y + s * .3); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y + s * .08); ctx.lineTo(x, y - s * .6); ctx.stroke();
-    ctx.fillStyle = '#f6f1e4'; ctx.beginPath(); ctx.moveTo(x + s * .03, y - s * .56); ctx.quadraticCurveTo(x + s * .45, y - s * .25, x + s * .03, y + s * .02); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x - s * .03, y - s * .45); ctx.quadraticCurveTo(x - s * .32, y - s * .2, x - s * .03, y + s * .02); ctx.closePath(); ctx.fill(); ctx.stroke();
+    drawShip(x, y + s * .05, s * 1.05, { id: u.id, flag: FACT[u.own].col, face: faceOf(u.id), moving: isMoving(u.id), t, dim });
     const n = passengers(u).length;
-    if (n && s > 14) { ctx.fillStyle = '#1f7368'; ctx.beginPath(); ctx.arc(x - s * .42, y - s * .3, s * .17, 0, 7); ctx.fill(); label(String(n), x - s * .42, y - s * .3, Math.max(9, s * .24)); }
-    if (u.mp <= 0 && !selected && s > 14) { ctx.fillStyle = 'rgba(20,20,20,.3)'; ctx.beginPath(); ctx.arc(x, y, s * .36, 0, 7); ctx.fill(); }
+    if (n && s > 14) { ctx.fillStyle = '#1f7368'; ctx.beginPath(); ctx.arc(x - s * .5, y - s * .55, s * .17, 0, 7); ctx.fill(); label(String(n), x - s * .5, y - s * .55, Math.max(9, s * .24)); }
   } else {
-    const own = u.own || 'p', foe = own !== 'p', war = u.type === 'guerriero';
-    ctx.save(); if (u.mp <= 0 && own === 'p' && !selected) ctx.globalAlpha = .72;
-    figure(x, y, s * .95, {
-      base: foe ? FACT[own].col : war ? '#8a5a33' : '#e9e2cf',
-      tunic: war ? '#b07a4f' : foe ? FACT[own].col : (u.skill ? SKILL[u.skill].col : '#7d6a52'),
-      warrior: war, armed: isArmedU(u),
+    const own = u.own || 'p', foe = own !== 'p' && own !== 'n';
+    drawPerson(x, y, s * .95, {
+      id: u.id, skill: u.skill, armed: !!u.armed, warrior: u.type === 'guerriero',
+      faction: foe ? FACT[own].col : null,
+      base: foe ? FACT[own].col : own === 'n' ? '#8a5a33' : '#e9e2cf',
+      face: faceOf(u.id), walk: isMoving(u.id) && !reduceMotion ? t / 70 : null, dim,
     });
-    ctx.restore();
   }
   if (count > 1 && s > 14) { ctx.fillStyle = '#c4523b'; ctx.beginPath(); ctx.arc(x + s * .36, y - s * .32, s * .16, 0, 7); ctx.fill(); label(String(count), x + s * .36, y - s * .32, Math.max(9, s * .24)); }
 }
@@ -221,7 +187,7 @@ export function drawSite(u: Unit, x: number, y: number, s: number, t: number) {
   const ph = reduceMotion ? .5 : ((t - t0) % PERIOD) / PERIOD;
   const ang = ph < .7 ? .35 - 2.2 * ease.outCubic(ph / .7) : ph < .8 ? -1.85 + 2.5 * ((ph - .7) / .1) : .65 - .3 * ((ph - .8) / .2);
   const wx = x - s * .2, wy = y + s * .02;
-  figure(wx, wy, s * .9, { base: u.own === 'p' ? '#e9e2cf' : FACT[u.own].col, tunic: u.own === 'p' ? (u.skill ? SKILL[u.skill].col : '#7d6a52') : FACT[u.own].col, hammer: ang });
+  drawPerson(wx, wy, s * .9, { id: u.id, skill: u.skill, armed: false, warrior: false, faction: u.own === 'p' ? null : FACT[u.own].col, base: u.own === 'p' ? '#e9e2cf' : FACT[u.own].col, face: 1, walk: null, hammer: ang });
   if (!reduceMotion) {
     const hit = Math.floor((t - t0 - .78 * PERIOD) / PERIOD);
     if (hit >= 0 && lastHit.get(u.id) !== hit) {

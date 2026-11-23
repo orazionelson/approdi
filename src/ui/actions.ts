@@ -10,6 +10,7 @@ import { sell, buy, recruit } from '../engine/market';
 import { updateVis } from '../engine/state';
 import { cam, centerOn, ensureVisible, flags, pickHex, zoomAt, view } from '../render/camera';
 import { inb } from '../engine/hex';
+import { settings, setSeaAnim } from '../render/terrain';
 import { ui, selUnit } from './state';
 import { refresh, renderLog, toast, $ } from './hud';
 import { openModal, closeModal, renderModal } from './modals';
@@ -190,6 +191,9 @@ export function initActions() {
   $('mSave').onclick = () => { closeMenu(); save(false); };
   $('mLoad').onclick = () => { closeMenu(); if (load()) { refresh(); renderLog(); toast('Partita caricata.'); } else toast('Nessun salvataggio trovato in questo browser.'); };
   $('mNew').onclick = () => { closeMenu(); openModal('new'); };
+  const seaLabel = () => { $('mSea').textContent = 'Mare animato: ' + (settings.seaAnim ? 'sì' : 'no'); };
+  seaLabel();
+  $('mSea').onclick = () => { setSeaAnim(!settings.seaAnim); seaLabel(); flags.dirty = true; };
   document.addEventListener('pointerdown', e => { if (!(e.target as HTMLElement).closest('.menuwrap')) closeMenu(); });
 }
 export function closeMenu() { $('menu').hidden = true; $('bMenu').setAttribute('aria-expanded', 'false'); }

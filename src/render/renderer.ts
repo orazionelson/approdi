@@ -5,7 +5,7 @@ import { S, T, C, vis, colonyAt, isEmporio } from '../engine/state';
 import { turnsFor } from '../engine/movement';
 import { isArmedU } from '../engine/combat';
 import { cam, view, flags, sc, toScreen, HEX, SQ3 } from './camera';
-import { glOn, uploadTiles } from './terrain';
+import { glOn } from './terrain';
 import { displayPos, particles } from './anim';
 import { setCtx, hexPath, drawFlatTile, drawTileMarks, drawColony, drawVillage, drawEmporio, drawRuin, drawUnit, drawSite, label, COS, SIN } from './sprites';
 import { ui, selUnit } from '../ui/state';
@@ -22,7 +22,7 @@ export function render(t: number) {
   if (!S) return;
   const gl = glOn(), w = view.w, h = view.h;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (gl) { uploadTiles(); ctx.clearRect(0, 0, w, h); } else { ctx.fillStyle = '#0e171c'; ctx.fillRect(0, 0, w, h); }
+  if (gl) ctx.clearRect(0, 0, w, h); else { ctx.fillStyle = '#0e171c'; ctx.fillRect(0, 0, w, h); }
   const s = HEX * cam.z;
   const r0 = Math.max(0, Math.floor((cam.y - HEX * 2) / (HEX * 1.5))), r1 = Math.min(H - 1, Math.ceil((cam.y + h / cam.z) / (HEX * 1.5)));
   const c0 = Math.max(0, Math.floor(cam.x / (HEX * SQ3)) - 1), c1 = Math.min(W - 1, Math.ceil((cam.x + w / cam.z) / (HEX * SQ3)));
@@ -82,7 +82,7 @@ export function render(t: number) {
     let [x, y] = toScreen(...displayPos(top.id, c, r));
     const inTown = colonyAt(c, r) || isEmporio(c, r) || S.units.some(u => u.task && u.c === c && u.r === r && !u.inColony);
     if (inTown) { x -= s * .62; y -= s * .05; }
-    drawUnit(top, x, y, s * (colonyAt(c, r) ? .8 : 1), list.length, top === su);
+    drawUnit(top, x, y, s * (colonyAt(c, r) ? .8 : 1), list.length, top === su, t);
   }
   // polvere
   for (const p of particles) {
