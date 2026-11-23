@@ -66,3 +66,22 @@ export function drawTerrain(t: number) {
   gl.uniform1f(U.uTime, seaMoving() ? t / 1000 : 0); gl.uniform2f(U.uMap, W, H); gl.uniform1i(U.uSeed, S.seed % 100000);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
+
+/**
+ * Fotografa il terreno attorno a un punto del mondo, per la scena della colonia.
+ * Disegna con una camera provvisoria e copia subito il risultato su un canvas 2D (w × h pixel CSS).
+ */
+export function snapshotTerrain(wx: number, wy: number, zoom: number, w: number, h: number): HTMLCanvasElement | null {
+  if (!gl || !S || !canvas) return null;
+  const pr = canvas.width / Math.max(1, canvas.clientWidth);
+  const vw = canvas.clientWidth, vh = canvas.clientHeight;
+  if (w > vw || h > vh) return null;
+  const saved = { ...cam };
+  cam.z = zoom; cam.x = wx - vw / zoom / 2; cam.y = wy - vh / zoom / 2;
+  drawTerrain(0);
+  const out = document.createElement('canvas'); out.width = Math.round(w * pr); out.height = Math.round(h * pr);
+  out.getContext('2d')!.drawImage(canvas, Math.round((vw - w) / 2 * pr), Math.round((vh - h) / 2 * pr), out.width, out.height, 0, 0, out.width, out.height);
+  Object.assign(cam, saved);
+  drawTerrain(0);
+  return out;
+}

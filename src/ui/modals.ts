@@ -5,12 +5,14 @@ import { S, T, U, C, villageAt, mapUnitsAt, shipAt, passengers, holdsUsed, roomF
 import { calcColony, centerOut, capOf, workerTileOut, goodsOfTile, bldWorkers, canAfford, tname } from '../engine/colony';
 import { foreignAt, ownerOf, odds, defenseOf, isArmedU, relLabel, PEACE_COST } from '../engine/combat';
 import { ui } from './state';
+import { sceneHTML, resetLand } from './scene';
 import { buildingArt } from '../render/art';
 import { coursesFor, schoolLevel, LEVEL_NAME } from '../engine/school';
 import { $, esc, sw, yieldsText, dotColor, skillDesc } from './hud';
 
 export function openModal(kind: NonNullable<typeof ui.modal>, arg: number | string | null = null) {
-  ui.modal = kind; ui.modalArg = arg; ui.picked = null;
+  ui.modal = kind; ui.modalArg = arg; ui.picked = null; ui.plot = null;
+  if (kind === 'colony') resetLand();
   $('modal').hidden = false; renderModal();
 }
 export function closeModal() { ui.modal = null; ui.picked = null; $('modal').hidden = true; $('modal').innerHTML = ''; }
@@ -18,7 +20,7 @@ export function closeModal() { ui.modal = null; ui.picked = null; $('modal').hid
 export function renderModal() {
   const m = $('modal'); let h = '';
   switch (ui.modal) {
-    case 'colony': { const col = C(ui.modalArg as number); if (col && col.own === 'p') h = colonyHTML(col); else { closeModal(); return; } break; }
+    case 'colony': { const col = C(ui.modalArg as number); if (col && col.own === 'p') h = ui.colonyView === 'scena' ? sceneHTML(col) : colonyHTML(col); else { closeModal(); return; } break; }
     case 'market': { const s = U(ui.modalArg as number); if (s) h = marketHTML(s); break; }
     case 'help': case 'intro': h = helpHTML(ui.modal === 'intro'); break;
     case 'diplo': h = diploHTML(); break;
@@ -28,6 +30,7 @@ export function renderModal() {
     case 'lose': { const by = ui.modalArg as keyof typeof FACT | ''; h = `<div class="dlg narrow"><h1>${by ? 'Carta a ' + FACT[by].n : 'Fine della spedizione'}</h1><p>${by ? FACT[by].n + ' ha raccolto ' + GOAL + ' punti di autonomia prima di voi e ottiene la Carta. La partita è persa.' : 'Non vi restano né coloni né colonie. La partita è persa.'}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Guarda la mappa</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break; }
   }
   m.innerHTML = h;
+  m.classList.toggle('full', ui.modal === 'colony' && ui.colonyView === 'scena');
 }
 
 /** Illustrazione dell'edificio, o una sagoma finché manca. */
@@ -47,7 +50,7 @@ function chip(u: Unit) {
 function colonyHTML(col: Colony) {
   const r = calcColony(col), ws = colWorkers(col), outside = mapUnitsAt(col.c, col.r).filter(u => u.type === 'colono' && u.own === 'p' && !u.task), ship = shipAt(col.c, col.r), cap = capOf(col);
   const pu = ui.picked ? U(ui.picked) : undefined;
-  let h = `<div class="dlg"><header><h1>${esc(col.name)}</h1><span class="meta">${r.pop} coloni · consumano ${r.eat} cibo a turno · +${r.auto} autonomia · difesa ${defenseOf({ k: 'col', col }).str}</span><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>`;
+  let h = `<div class="dlg"><header><h1>${esc(col.name)}</h1><button class="btn small" data-act="colview">Vista illustrata</button><span class="meta">${r.pop} coloni · consumano ${r.eat} cibo a turno · +${r.auto} autonomia · difesa ${defenseOf({ k: 'col', col }).str}</span><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>`;
   if (pu) h += `<div class="pickbar"><span>Hai scelto <b>${esc(unitName(pu))}</b>. Tocca un terreno o un edificio per assegnarlo.</span><span class="spacer"></span>
     ${pu.inColony && ws.length > 1 ? '<button class="btn small" data-act="leave">Esci dalle mura</button>' : ''}${ship && holdsUsed(ship) < HOLDS && (!pu.inColony || ws.length > 1) ? '<button class="btn small" data-act="boardp">Imbarca sulla nave</button>' : ''}<button class="btn small" data-act="unpick">Annulla</button></div>`;
   else h += `<p class="meta" style="margin:4px 0 10px">Tocca un colono per sceglierlo, poi il terreno o l’edificio dove deve lavorare.</p>`;

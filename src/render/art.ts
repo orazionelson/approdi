@@ -7,7 +7,7 @@ import { faceOf, isMoving, clamp01, ease } from './anim';
 import { reduceMotion } from './terrain';
 
 // Vite include nella build ogni immagine (PNG o WebP) delle cartelle personaggi, navi e luoghi.
-const urls = import.meta.glob(['/art/{personaggi,navi,luoghi,edifici}/*.{png,webp}'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const urls = import.meta.glob(['/art/{personaggi,navi,luoghi,edifici,scena}/*.{png,webp}'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 /** Indirizzo dell'illustrazione di un edificio, per mostrarla nei pannelli HTML. */
 export function buildingArt(key: string): string | null {
   if (key === 'palizzata') key = 'palizzata_edificio'; // 'palizzata' è già il recinto sulla mappa
@@ -15,6 +15,17 @@ export function buildingArt(key: string): string | null {
   return null;
 }
 const imgs = new Map<string, HTMLImageElement>();
+const keyUrl = new Map<string, string>();
+for (const [path, url] of Object.entries(urls)) keyUrl.set(path.replace(/^\/art\//, '').replace(/\.(png|webp)$/i, '').toLowerCase(), url);
+/** Indirizzo dell'immagine di una figura, scelta come sulla mappa (varianti e figure di riserva comprese). */
+export function personArtUrl(u: Unit): string | null {
+  const kind = u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono');
+  const FB: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore' };
+  const pickVar = (base: string) => { const l = [base, ...[2, 3, 4, 5, 6, 7, 8, 9].map(i => base + '_' + i)].filter(k => keyUrl.has(k)); return l.length ? l[Math.abs(u.id | 0) % l.length] : null; };
+  const k = pickVar('personaggi/' + kind) ?? (FB[kind] ? pickVar('personaggi/' + FB[kind]) : null) ?? pickVar('personaggi/colono');
+  return k ? keyUrl.get(k)! : null;
+}
+export const artUrl = (key: string) => keyUrl.get(key) ?? null;
 let ctx: CanvasRenderingContext2D;
 export function setArtCtx(c: CanvasRenderingContext2D) { ctx = c; }
 

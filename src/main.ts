@@ -10,6 +10,7 @@ import { refresh, renderLog, $ } from './ui/hud';
 import { openModal } from './ui/modals';
 import { initActions, load, startNewGame, founded, onAttackPrompt } from './ui/actions';
 import { initInput } from './ui/input';
+import { initSceneDrag } from './ui/scene';
 import { play, unlockAudio } from './audio/sound';
 import { loadArt, artKeys } from './render/art';
 import { toast } from './ui/hud';
@@ -62,6 +63,7 @@ on(e => {
 });
 
 initActions();
+initSceneDrag();
 // l'audio parte al primo gesto dell'utente, come chiedono i browser
 const unlock = () => { unlockAudio(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
 window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);

@@ -151,10 +151,12 @@ export function initActions() {
         ui.picked = null; refresh(); break;
       }
       case 'course': { e.stopPropagation(); const u = U(id); if (u && colM) { const err = setCourse(colM, u, el.dataset.s as SkillKey); if (err) toast(err); else play('select'); } refresh(); break; }
+      case 'plot': { e.stopPropagation(); const k = el.dataset.b as BuildingKey; ui.plot = k && ui.plot !== k ? k : null; renderModal(); break; }
+      case 'colview': ui.colonyView = ui.colonyView === 'scena' ? 'elenco' : 'scena'; try { localStorage.setItem('approdi.colonyView', ui.colonyView); } catch { /* ignora */ } ui.picked = null; ui.plot = null; renderModal(); break;
       case 'good': { e.stopPropagation(); const u = U(id); if (u) setJobGood(u, el.dataset.g as Good); refresh(); break; }
-      case 'leave': { const u = ui.picked ? U(ui.picked) : undefined; if (u) { const err = leaveColony(u); if (err) toast(err); } ui.picked = null; refresh(); break; }
+      case 'leave': { const u = ui.picked ? U(ui.picked) : undefined; if (u) { if (u.aboard) { u.aboard = 0; u.mp = 0; } else { const err = leaveColony(u); if (err) toast(err); } } ui.picked = null; refresh(); break; }
       case 'boardp': { const u = ui.picked ? U(ui.picked) : undefined, s = colM ? shipAt(colM.c, colM.r) : undefined; if (u && s) { const err = boardShip(u, s); if (err) toast(err); } ui.picked = null; refresh(); break; }
-      case 'build': if (colM) { if (build(colM, el.dataset.b as BuildingKey)) play('build'); refresh(); } break;
+      case 'build': if (colM) { if (build(colM, el.dataset.b as BuildingKey)) { play('build'); ui.plot = null; } refresh(); } break;
       case 'load': if (colM) { loadCargo(colM, el.dataset.g as Good); refresh(); } break;
       case 'unload': if (colM) { if (unloadCargo(colM, el.dataset.g as Good)) toast('Oltre la capienza: l’eccesso andrà perso a fine turno.'); refresh(); } break;
       case 'sell': { const s = U(ui.modalArg as number); if (s) { sell(s, el.dataset.g as Good, s.cargo?.[el.dataset.g as Good] || 0); play('coin'); refresh(); } break; }

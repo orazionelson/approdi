@@ -13,6 +13,10 @@ export const ui = {
   modal: null as ModalKind,
   modalArg: null as number | string | null,
   pending: null as { uid: number; c: number; r: number } | null,
+  /** lotto aperto nella scena della colonia */
+  plot: null as import('../engine/data').BuildingKey | null,
+  /** scena illustrata o vista elenco */
+  colonyView: (() => { try { return localStorage.getItem('approdi.colonyView') === 'elenco' ? 'elenco' : 'scena'; } catch { return 'scena'; } })() as 'scena' | 'elenco',
 };
 export function selUnit(): Unit | null {
   if (!ui.sel || ui.sel.kind !== 'unit') return null;
