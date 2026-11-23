@@ -24,6 +24,29 @@ const KINDS = {
   ruin: { dir: 'luoghi', W: 384, H: 288, fitW: 300, maxH: 228, ax: 192, ay: 239 },
 };
 
+// Maschere di colore generate in automatico: i pixel con questa tinta prenderanno il colore della fazione.
+// hue in gradi (0–360), sat e val minimi tra 0 e 1. Vale anche per le varianti (milizia_2…).
+const AUTO_MASK = {
+  milizia: { hue: [195, 255], sat: .15, val: .08, what: 'la giubba blu' },
+};
+function hsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
+}
+function autoMask(rgba, spec) {
+  const m = Buffer.alloc(rgba.length);
+  let n = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] < 8) continue;
+    const [hh, ss, vv] = hsv(rgba[i], rgba[i + 1], rgba[i + 2]);
+    if (hh >= spec.hue[0] && hh <= spec.hue[1] && ss >= spec.sat && vv >= spec.val) { m[i] = m[i + 1] = m[i + 2] = 255; m[i + 3] = rgba[i + 3]; n++; }
+  }
+  return { m, n };
+}
+
 const clean = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[\s-]+/g, '_');
 function classify(name) {
   const base = name.replace(/_maschera$/, '');
@@ -143,23 +166,33 @@ async function prepare(file, name, kind, shared) {
     else scale = Math.min(K.fitW / b.w, K.maxH / b.h);
   }
   const ax = shared?.ax ?? (kind === 'person' ? feetX(rgba, w, b) : (b.x0 + b.x1) / 2);
-  const sw = Math.max(1, Math.round(b.w * scale)), sh = Math.max(1, Math.round(b.h * scale));
-  const piece = await sharp(rgba, { raw: { width: w, height: h, channels: 4 } })
-    .extract({ left: b.x0, top: b.y0, width: b.w, height: b.h })
-    .resize(sw, sh, { kernel: 'lanczos3' }).png().toBuffer();
-  let left = Math.round(K.ax - (ax - b.x0) * scale), top = Math.round(K.ay - sh);
-  // il soggetto deve restare nella tela
-  const cl = Math.max(0, -left), ct = Math.max(0, -top), cr = Math.max(0, left + sw - K.W), cb = Math.max(0, top + sh - K.H);
-  let input = piece;
-  if (cl || ct || cr || cb) {
-    warn.push('esce dalla tela di ' + Math.max(cl, ct, cr, cb) + ' px: tagliato');
-    input = await sharp(piece).extract({ left: cl, top: ct, width: sw - cl - cr, height: sh - ct - cb }).toBuffer();
-    left += cl; top += ct;
-  }
   const dir = join(OUT, K.dir); mkdirSync(dir, { recursive: true });
-  const outFile = join(dir, name + '.png');
-  await sharp({ create: { width: K.W, height: K.H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-    .composite([{ input, left, top }]).png({ compressionLevel: 9 }).toFile(outFile);
+  const place = async (buf, outName) => {
+    const sw = Math.max(1, Math.round(b.w * scale)), sh = Math.max(1, Math.round(b.h * scale));
+    const piece = await sharp(buf, { raw: { width: w, height: h, channels: 4 } })
+      .extract({ left: b.x0, top: b.y0, width: b.w, height: b.h })
+      .resize(sw, sh, { kernel: 'lanczos3' }).png().toBuffer();
+    let left = Math.round(K.ax - (ax - b.x0) * scale), top = Math.round(K.ay - sh);
+    // il soggetto deve restare nella tela
+    const cl = Math.max(0, -left), ct = Math.max(0, -top), cr = Math.max(0, left + sw - K.W), cb = Math.max(0, top + sh - K.H);
+    let input = piece;
+    if (cl || ct || cr || cb) {
+      if (!outName.endsWith('_maschera')) warn.push('esce dalla tela di ' + Math.max(cl, ct, cr, cb) + ' px: tagliato');
+      input = await sharp(piece).extract({ left: cl, top: ct, width: sw - cl - cr, height: sh - ct - cb }).toBuffer();
+      left += cl; top += ct;
+    }
+    const f = join(dir, outName + '.png');
+    await sharp({ create: { width: K.W, height: K.H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input, left, top }]).png({ compressionLevel: 9 }).toFile(f);
+    return f;
+  };
+  const outFile = await place(rgba, name);
+  const spec = AUTO_MASK[name.replace(/_\d$/, '').replace(/_cammina_\d$/, '')];
+  if (spec && !isMask) {
+    const { m, n } = autoMask(rgba, spec);
+    if (n > 200) { await place(m, name + '_maschera'); warn.push('maschera automatica creata per ' + spec.what); }
+    else warn.push('maschera automatica: nessun pixel di ' + spec.what + ' trovato');
+  }
   return { outFile, kind, warn, scale, bbox: b, ax };
 }
 
