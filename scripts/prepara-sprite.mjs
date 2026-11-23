@@ -1,0 +1,188 @@
+// Prepara le immagini per il gioco: toglie lo sfondo uniforme (per esempio il bianco dei JPEG di Gemini),
+// ritaglia, scala e posa ogni soggetto sul suo punto di appoggio, come chiede la scheda tecnica degli sprite.
+//
+// Uso: metti le immagini in art/da-preparare/ con il nome dello sprite (es. agricoltore.jpg, veliero.jpeg),
+// poi lancia `npm run sprite`. I PNG pronti finiscono in art/personaggi, art/navi, art/luoghi
+// e art/anteprima.png mostra il risultato su fondo scuro, con il punto di appoggio segnato in rosso.
+import sharp from 'sharp';
+import { readdirSync, mkdirSync, existsSync } from 'node:fs';
+import { join, parse } from 'node:path';
+
+const IN = process.argv[2] || 'art/da-preparare';
+const OUT = process.argv[3] || 'art';
+
+const PEOPLE = ['colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
+const PLACES = ['colonia_1', 'colonia_2', 'colonia_3', 'colonia_4', 'palizzata_retro', 'palizzata_fronte', 'cantiere_1', 'cantiere_2', 'cantiere_3', 'villaggio_1', 'villaggio_2', 'villaggio_3', 'emporio'];
+
+// Tele a doppia definizione rispetto alla scheda (stesse proporzioni, il gioco usa le frazioni).
+// fit: quanto deve misurare il soggetto; anchor: dove va il punto di appoggio.
+const KINDS = {
+  person: { dir: 'personaggi', W: 512, H: 512, fitH: 400, maxW: 480, ax: 256, ay: 472 },
+  ship: { dir: 'navi', W: 1024, H: 768, fitW: 800, maxH: 600 - 24, ax: 512, ay: 600 },
+  // luoghi: il fondo dello spiazzo va a circa l'83% dell'altezza, così il suo centro cade sul punto di appoggio (75%)
+  place: { dir: 'luoghi', W: 1024, H: 768, fitW: 820, maxH: 610, ax: 512, ay: 637 },
+  ruin: { dir: 'luoghi', W: 768, H: 576, fitW: 600, maxH: 456, ax: 384, ay: 478 },
+};
+
+const clean = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+function classify(name) {
+  const base = name.replace(/_maschera$/, '');
+  const root = base.replace(/_cammina_\d$/, '').replace(/_martella_\d$/, '').replace(/_\d$/, '');
+  if (PEOPLE.includes(root) || /^colono_martella_\d$/.test(base)) return 'person';
+  if (root === 'veliero') return 'ship';
+  if (base === 'rovine') return 'ruin';
+  if (PLACES.includes(base) || /^villaggio_\d$/.test(base)) return 'place';
+  return null;
+}
+
+/** Toglie lo sfondo uniforme collegato ai bordi; restituisce l'immagine RGBA e un avviso se lo sfondo non era uniforme. */
+function removeBackground(px, w, h, wide) {
+  const at = (x, y) => (y * w + x) * 4;
+  // colore dello sfondo: mediana dei pixel del bordo
+  const border = [];
+  for (let x = 0; x < w; x += 2) { border.push(at(x, 0), at(x, h - 1)); }
+  for (let y = 0; y < h; y += 2) { border.push(at(0, y), at(w - 1, y)); }
+  const med = k => { const v = border.map(i => px[i + k]).sort((a, b) => a - b); return v[v.length >> 1]; };
+  const bg = [med(0), med(1), med(2)];
+  const dist = i => Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2]));
+  const notBg = border.filter(i => dist(i) > 24).length / border.length;
+  // riempimento dai bordi attraverso i pixel quasi identici allo sfondo
+  const HARD = 14, SOFT = 70;
+  const state = new Uint8Array(w * h); // 1 = sfondo
+  const stack = [];
+  const push = (x, y) => { const p = y * w + x; if (!state[p] && dist(p * 4) <= HARD) { state[p] = 1; stack.push(p); } };
+  for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+  for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+  while (stack.length) {
+    const p = stack.pop(), x = p % w, y = (p / w) | 0;
+    if (x > 0) push(x - 1, y); if (x < w - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < h - 1) push(x, y + 1);
+  }
+  const out = Buffer.from(px);
+  const unmix = (i, a) => { for (let k = 0; k < 3; k++) out[i + k] = a > 0.02 ? Math.max(0, Math.min(255, Math.round((px[i + k] - (1 - a) * bg[k]) / a))) : px[i + k]; out[i + 3] = Math.round(a * 255); };
+  // luoghi: lo spiazzo di terra sfuma nello sfondo; tutta la sfumatura collegata diventa trasparenza graduale
+  if (wide) {
+    const WIDE = 110, st2 = [];
+    for (let p = 0; p < w * h; p++) if (state[p] === 1) st2.push(p);
+    while (st2.length) {
+      const p = st2.pop(), x = p % w, y = (p / w) | 0;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+        if (q < 0 || state[q]) continue;
+        if (dist(q * 4) <= WIDE) { state[q] = 2; st2.push(q); }
+      }
+    }
+    for (let p = 0; p < w * h; p++) if (state[p] === 2) unmix(p * 4, Math.max(0, Math.min(1, (dist(p * 4) - HARD) / (WIDE - HARD))) ** .8);
+  }
+  for (let p = 0; p < w * h; p++) if (state[p] === 1) out[p * 4 + 3] = 0;
+  // bordo morbido: i pixel vicini allo sfondo vengono "separati" dal suo colore
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x; if (state[p]) continue;
+    let near = false;
+    for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2 && !near; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < w && ny < h && state[ny * w + nx] === 1) near = true;
+    }
+    if (!near) continue;
+    const i = p * 4, d = dist(i);
+    if (d >= SOFT) continue;
+    unmix(i, Math.max(0, Math.min(1, (d - HARD) / (SOFT - HARD))));
+  }
+  return { rgba: out, warn: notBg > .15 ? 'lo sfondo non sembra uniforme: controlla l’anteprima' : null };
+}
+
+function bbox(rgba, w, h) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (rgba[(y * w + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+/** Per i personaggi il punto di appoggio è il centro dei piedi, non il centro dell'immagine (gli attrezzi sporgono). */
+function feetX(rgba, w, b) {
+  let sum = 0, n = 0;
+  for (let y = b.y1 - Math.max(2, Math.round(b.h * .06)); y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (rgba[(y * w + x) * 4 + 3] > 120) { sum += x; n++; }
+  return n ? sum / n : (b.x0 + b.x1) / 2;
+}
+
+async function prepare(file, name, kind, shared) {
+  const K = KINDS[kind];
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const w = info.width, h = info.height;
+  let rgba = data, warn = [];
+  const opaque = (() => { for (let i = 3; i < data.length; i += 4 * 97) if (data[i] < 250) return false; return true; })();
+  const isMask = name.endsWith('_maschera');
+  if (isMask && opaque) {
+    // maschera in JPEG: bianco = tinta, nero = niente → la luminosità diventa trasparenza
+    rgba = Buffer.alloc(data.length);
+    for (let i = 0; i < data.length; i += 4) { const l = (data[i] + data[i + 1] + data[i + 2]) / 3; rgba[i] = rgba[i + 1] = rgba[i + 2] = 255; rgba[i + 3] = l > 128 ? 255 : 0; }
+  } else if (opaque) {
+    const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
+  }
+  const b = shared?.bbox ?? bbox(rgba, w, h);
+  if (!b) throw new Error('immagine vuota dopo aver tolto lo sfondo');
+  if (b.x0 <= 1 || b.y0 <= 1 || b.x1 >= w - 2 || b.y1 >= h - 2) warn.push('il soggetto tocca il bordo: potrebbe essere tagliato');
+  // scala
+  let scale = shared?.scale;
+  if (!scale) {
+    if (K.fitH) scale = Math.min(K.fitH / b.h, K.maxW / b.w);
+    else scale = Math.min(K.fitW / b.w, K.maxH / b.h);
+  }
+  const ax = shared?.ax ?? (kind === 'person' ? feetX(rgba, w, b) : (b.x0 + b.x1) / 2);
+  const sw = Math.max(1, Math.round(b.w * scale)), sh = Math.max(1, Math.round(b.h * scale));
+  const piece = await sharp(rgba, { raw: { width: w, height: h, channels: 4 } })
+    .extract({ left: b.x0, top: b.y0, width: b.w, height: b.h })
+    .resize(sw, sh, { kernel: 'lanczos3' }).png().toBuffer();
+  let left = Math.round(K.ax - (ax - b.x0) * scale), top = Math.round(K.ay - sh);
+  // il soggetto deve restare nella tela
+  const cl = Math.max(0, -left), ct = Math.max(0, -top), cr = Math.max(0, left + sw - K.W), cb = Math.max(0, top + sh - K.H);
+  let input = piece;
+  if (cl || ct || cr || cb) {
+    warn.push('esce dalla tela di ' + Math.max(cl, ct, cr, cb) + ' px: tagliato');
+    input = await sharp(piece).extract({ left: cl, top: ct, width: sw - cl - cr, height: sh - ct - cb }).toBuffer();
+    left += cl; top += ct;
+  }
+  const dir = join(OUT, K.dir); mkdirSync(dir, { recursive: true });
+  const outFile = join(dir, name + '.png');
+  await sharp({ create: { width: K.W, height: K.H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input, left, top }]).png({ compressionLevel: 9 }).toFile(outFile);
+  return { outFile, kind, warn, scale, bbox: b, ax };
+}
+
+async function contactSheet(results) {
+  const cell = 256, cols = 6, rows = Math.ceil(results.length / cols);
+  const comps = [];
+  for (const [i, r] of results.entries()) {
+    const K = KINDS[r.kind], s = cell / Math.max(K.W, K.H);
+    const img = await sharp(r.outFile).resize(Math.round(K.W * s), Math.round(K.H * s)).toBuffer();
+    const x = (i % cols) * cell, y = Math.floor(i / cols) * (cell + 20);
+    comps.push({ input: img, left: x, top: y });
+    const mx = Math.round(x + K.ax * s), my = Math.round(y + K.ay * s);
+    const svg = `<svg width="${cell}" height="${cell + 20}" xmlns="http://www.w3.org/2000/svg"><rect x="0.5" y="0.5" width="${Math.round(K.W * s) - 1}" height="${Math.round(K.H * s) - 1}" fill="none" stroke="#3a4a50"/><text x="4" y="${cell + 14}" font-family="sans-serif" font-size="12" fill="#cfd8d6">${parse(r.outFile).name}</text></svg>`;
+    comps.push({ input: Buffer.from(svg), left: x, top: y });
+    const cross = `<svg width="13" height="13" xmlns="http://www.w3.org/2000/svg"><path d="M6.5 0V13M0 6.5H13" stroke="red" stroke-width="2"/></svg>`;
+    comps.push({ input: Buffer.from(cross), left: Math.max(0, mx - 6), top: Math.max(0, my - 6) });
+  }
+  const file = join(OUT, 'anteprima.png');
+  await sharp({ create: { width: cols * cell, height: rows * (cell + 20), channels: 4, background: { r: 30, g: 46, b: 40, alpha: 1 } } }).composite(comps).png().toFile(file);
+  return file;
+}
+
+if (!existsSync(IN)) { console.log(`Nessuna cartella ${IN}: crea la cartella e mettici le immagini da preparare.`); process.exit(0); }
+const files = readdirSync(IN).filter(f => /\.(jpe?g|png|webp)$/i.test(f)).sort();
+if (!files.length) { console.log(`Nessuna immagine in ${IN}.`); process.exit(0); }
+const results = [], shared = new Map();
+// prima le immagini principali, poi maschere e fotogrammi, che riusano le misure della loro immagine principale
+const order = files.map(f => ({ f, name: clean(parse(f).name) })).sort((a, b) => (/_maschera$|_cammina_\d$|_martella_[2-9]$/.test(a.name) ? 1 : 0) - (/_maschera$|_cammina_\d$|_martella_[2-9]$/.test(b.name) ? 1 : 0));
+for (const { f, name } of order) {
+  const kind = classify(name);
+  if (!kind) { console.log(`✗ ${f}: nome non riconosciuto (vedi art/LEGGIMI.md)`); continue; }
+  const parent = name.endsWith('_maschera') ? name.replace(/_maschera$/, '')
+    : /_cammina_\d$/.test(name) ? name.replace(/_cammina_\d$/, '')
+      : /^colono_martella_[2-9]$/.test(name) ? 'colono_martella_1' : null;
+  try {
+    const sh = parent && shared.get(parent);
+    // maschere: stesse misure dell'immagine; fotogrammi: stessa scala, piedi riallineati
+    const r = await prepare(join(IN, f), name, kind, sh ? (name.endsWith('_maschera') ? sh : { scale: sh.scale }) : null);
+    shared.set(name, { bbox: r.bbox, scale: r.scale, ax: r.ax });
+    results.push(r);
+    console.log(`✓ ${f} → ${r.outFile}${r.warn.length ? '  ⚠ ' + r.warn.join('; ') : ''}`);
+  } catch (e) { console.log(`✗ ${f}: ${e.message}`); }
+}
+if (results.length) console.log('Anteprima: ' + await contactSheet(results));

@@ -8,9 +8,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/artifact.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sprite": "node scripts/prepara-sprite.mjs"
   },
   "devDependencies": {
+    "sharp": "0.35.5",
     "typescript": "5.9.3",
     "vite": "8.3.6",
     "vite-plugin-singlefile": "2.3.4",

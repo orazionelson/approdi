@@ -16,5 +16,17 @@ In breve:
 - Facoltativi: varianti `nome_2.png`, `nome_3.png`; maschere di colore `nome_maschera.png`;
   camminata `mestiere_cammina_1.png`…`_4.png`; `colono_martella_1.png`…`_4.png`.
 
-Si possono consegnare a risoluzione doppia o quadrupla, purché le proporzioni restino le stesse.
+## Preparare le immagini in automatico
+
+Le immagini dei generatori (per esempio i JPEG di Gemini con sfondo bianco) non vanno ritoccate a mano:
+
+1. mettile in `art/da-preparare/` con il nome dello sprite, in qualsiasi formato (`agricoltore.jpg`, `veliero.jpeg`…);
+2. lancia `npm run sprite`.
+
+Lo strumento toglie lo sfondo uniforme con bordi morbidi, ritaglia, scala e posa ogni soggetto sul suo punto di appoggio,
+e salva i PNG nelle cartelle giuste. `art/anteprima.png` mostra il risultato su fondo scuro con il punto di appoggio in rosso.
+Sfondo consigliato: bianco per i personaggi, verde acceso (#00B140) per nave ed edifici, così bandiere e vele bianche restano.
+Maschere (`_maschera`) e fotogrammi (`_cammina_N`, `colono_martella_N`) riusano le misure della loro immagine principale.
+
+Si possono consegnare anche PNG già pronti, a risoluzione doppia o quadrupla, purché le proporzioni restino le stesse.
 Ogni immagine presente viene inclusa nella build con `npm run build`; quelle mancanti restano disegnate in codice.
