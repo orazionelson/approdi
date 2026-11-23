@@ -20,7 +20,7 @@ for (const [path, url] of Object.entries(urls)) keyUrl.set(path.replace(/^\/art\
 /** Indirizzo dell'immagine di una figura, scelta come sulla mappa (varianti e figure di riserva comprese). */
 export function personArtUrl(u: Unit): string | null {
   const kind = u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono');
-  const FB: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore' };
+  const FB: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore', agronomo: 'agricoltore' };
   const pickVar = (base: string) => { const l = [base, ...[2, 3, 4, 5, 6, 7, 8, 9].map(i => base + '_' + i)].filter(k => keyUrl.has(k)); return l.length ? l[Math.abs(u.id | 0) % l.length] : null; };
   const k = pickVar('personaggi/' + kind) ?? (FB[kind] ? pickVar('personaggi/' + FB[kind]) : null) ?? pickVar('personaggi/colono');
   return k ? keyUrl.get(k)! : null;
@@ -124,7 +124,7 @@ export function artPerson(u: Unit, x: number, y: number, s: number, t: number, d
   const kind = u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono');
   const base = 'personaggi/' + kind;
   // figure senza immagine propria: si usa quella più vicina
-  const FALLBACK: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore' };
+  const FALLBACK: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore', agronomo: 'agricoltore' };
   let key = variant(base, u.id) ?? (FALLBACK[kind] ? variant('personaggi/' + FALLBACK[kind], u.id) : null);
   if (!key) return false;
   let bob = 0;

@@ -4,7 +4,7 @@ import type { Good, GoodMap, TerrainKey, ResKey, SkillKey, BuildingKey, Owner, R
 import { idx, inb, dist, type Pt } from './hex';
 import { emit } from './events';
 
-export interface Tile { t: TerrainKey; res: ResKey | null; seen: number; ruin: number; owner: number; f?: number; treasure?: number }
+export interface Tile { t: TerrainKey; res: ResKey | null; seen: number; ruin: number; owner: number; f?: number; treasure?: number; searched?: number }
 export type Job = { k: 't'; c: number; r: number; g: Good } | { k: 'b'; b: BuildingKey };
 export type UnitType = 'colono' | 'nave' | 'guerriero';
 export interface Unit {
@@ -23,6 +23,8 @@ export interface Unit {
   mission?: { v: string; until: number } | null;
   /** studente: mestiere che sta imparando e turni che mancano */
   course?: { to: SkillKey; left: number } | null;
+  /** bonifica di una palude in corso: turni che mancano */
+  drain?: number | null;
 }
 export interface Colony {
   id: number; own: Owner; orig: Owner; name: string; c: number; r: number;

@@ -4,7 +4,7 @@ import { idx, nbrs, dist, inb, type Pt } from './hex';
 import { S, T, maxMP, colonyAt, villageAt, isEmporio, shipAt, holdsUsed, passengers, addUnit, log, unitName, updateVis, revealRadius, type Unit, type Tile, type Village } from './state';
 import { foreignAt, isArmedU, atWar, ownerOf, resolveAttack, type Foreign } from './combat';
 import { emit } from './events';
-import { canTeach, canFoundMission, foundMission, startTeaching, collectTreasure, ruinOutcome, isScout, placeTreasure } from './missions';
+import { searchDesert, canTeach, canFoundMission, foundMission, startTeaching, collectTreasure, ruinOutcome, isScout, placeTreasure } from './missions';
 
 export const moveCost = (u: Unit, t: Tile) => u.type === 'nave' ? 1 : (TERR[t.t].cost || 1);
 
@@ -123,6 +123,7 @@ function enterTile(u: Unit) {
   const t = T(u.c, u.r);
   if (t.ruin && u.type === 'colono' && u.own === 'p') { t.ruin = 0; exploreRuin(u); }
   if (t.treasure) collectTreasure(u);
+  if (t.t === 'deserto') searchDesert(u);
   if (u.type === 'nave' && isEmporio(u.c, u.r)) u.path = null;
 }
 function exploreRuin(u: Unit) {
@@ -149,6 +150,7 @@ export type MoveResult = { ok: true } | { ok: false; reason: string } | { attack
 /** Ordine di movimento del giocatore. */
 export function orderMove(u: Unit, c: number, r: number): MoveResult {
   if (u.inColony) return { ok: false, reason: '' };
+  u.drain = null;
   if (u.task) return { ok: false, reason: 'Il colono sta costruendo la colonia: annulla il cantiere per muoverlo.' };
   const fa = foreignAt(c, r, 'p');
   if (fa && !(fa.k === 'vil' && !isArmedU(u))) {

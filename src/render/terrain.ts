@@ -4,7 +4,7 @@ import { S, vis } from '../engine/state';
 import { cam } from './camera';
 import { TERRAIN_VS, TERRAIN_FS } from './shaders';
 
-const TID: Record<string, number> = { oceano: 0, mare: 1, prateria: 2, brughiera: 3, foresta: 4, palude: 5, colline: 6, montagna: 7, emporio: 8 };
+const TID: Record<string, number> = { oceano: 0, mare: 1, prateria: 2, brughiera: 3, foresta: 4, palude: 5, colline: 6, montagna: 7, emporio: 8, deserto: 9 };
 const buf = new Uint8Array(W * H * 4);
 let gl: WebGL2RenderingContext | null = null, tex: WebGLTexture | null = null, canvas: HTMLCanvasElement;
 const U: Record<string, WebGLUniformLocation | null> = {};

@@ -277,3 +277,36 @@ describe('scuola, veterani e missionari', () => {
     expect(v.ten.p).toBeLessThanOrEqual(40);
   });
 });
+
+import { startDrain, DRAIN_TURNS, searchDesert } from '../src/engine/missions';
+
+describe('paludi e deserti', () => {
+  it('le mappe hanno deserti e paludi', () => {
+    let des = 0, pal = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) { const g = genMap(seed); des += g.map.filter(t => t.t === 'deserto').length; pal += g.map.filter(t => t.t === 'palude').length; }
+    expect(des).toBeGreaterThan(6);
+    expect(pal).toBeGreaterThan(6);
+  });
+  it('solo un agricoltore diventa agronomo, e l’agronomo bonifica la palude in prateria', () => {
+    newGame(5);
+    const [c, r] = coastalSite();
+    const col = makeColony('p', c, r); col.b.scuola = 1; col.b.collegio = 1;
+    expect(coursesFor(col, addUnit('colono', c, r, 'agricoltore')).map(x => x.to)).toContain('agronomo');
+    expect(coursesFor(col, addUnit('colono', c, r, 'fabbro')).map(x => x.to)).not.toContain('agronomo');
+    const t = T(c, r); t.t = 'palude';
+    const a = addUnit('colono', c, r, 'agronomo'); a.mp = 3;
+    expect(startDrain(addUnit('colono', c, r, 'agricoltore'))).toMatch(/agronomo/);
+    expect(startDrain(a)).toBeNull();
+    for (let i = 0; i < DRAIN_TURNS; i++) endTurn();
+    expect(T(c, r).t).toBe('prateria');
+    expect(a.drain).toBeFalsy();
+  });
+  it('il deserto si esplora una volta sola', () => {
+    newGame(5);
+    const i = S.map.findIndex(t => t.t === 'deserto');
+    if (i < 0) return;
+    const u = addUnit('colono', i % W, (i / W) | 0, 'esploratore');
+    searchDesert(u);
+    expect(S.map[i].searched).toBe(1);
+  });
+});

@@ -26,6 +26,7 @@ float height(vec2 w,int id){
   if(id==3)return fbm(w/26.,3)*9.;
   if(id==4){float c=vn(w/5.2);return fbm(w/30.,2)*6.+pow(c,1.4)*10.+vn(w/3.1+7.)*3.;}
   if(id==5)return fbm(w/20.,3)*3.;
+  if(id==9){float d=sin(w.x/9.+fbm(w/30.,3)*6.)*.5+.5;return d*9.+fbm(w/14.,3)*3.;}
   if(id==6)return pow(vn(w/24.),1.5)*26.+fbm(w/12.,3)*6.;
   if(id==7){float r=ridge(w);return r*r*38.+fbm(w/60.,3)*30.;}
   return 2.;
@@ -57,6 +58,7 @@ void main(){
     else if(id==5){col=mix(vec3(.36,.45,.3),vec3(.45,.54,.36),fbm(w/16.,3));col=mix(col,vec3(.24,.37,.42),smoothstep(.55,.62,fbm(w/9.,3))*.85);}
     else if(id==6){col=mix(vec3(.5,.5,.28),vec3(.64,.61,.37),fbm(w/24.,3));col=mix(col,vec3(.42,.52,.25),vn(w/12.)*.4);}
     else if(id==7){float r=ridge(w);col=mix(vec3(.45,.42,.37),vec3(.62,.58,.5),fbm(w/14.,3));col=mix(col,vec3(.93,.94,.95),smoothstep(.86,.98,r*r*.7+fbm(w/70.,3)*.45));}
+    else if(id==9){col=mix(vec3(.82,.68,.43),vec3(.93,.82,.58),fbm(w/22.,3));col=mix(col,vec3(.7,.55,.34),smoothstep(.62,.8,vn(w/5.))*.35);}
     else col=mix(vec3(.72,.64,.47),vec3(.82,.74,.56),vn(w/6.));
     col*=sh;
     float beach=(1.-smoothstep(.45,.85,L))*(id==7?.3:1.);

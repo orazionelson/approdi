@@ -8,7 +8,7 @@ import { calcColony, bestJob, capOf, completeFoundings } from './colony';
 import { advance } from './movement';
 import { rivalsTurn, seedRivals } from './ai';
 import { nativesTurn } from './natives';
-import { finishMissions } from './missions';
+import { finishMissions, drainTurn } from './missions';
 import { studyTurn } from './school';
 import { recoverMarket } from './market';
 import { emit } from './events';
@@ -74,11 +74,12 @@ export function endTurn() {
   recoverMarket();
   S.turn++;
   finishMissions();
+  drainTurn();
   if (S.turn % 12 === 0 && S.taxBase < 35) { S.taxBase += 3; log('La Compagnia alza la decima sulle vendite: ora ' + Math.max(0, S.taxBase - 5 * Math.floor(S.auto / 100)) + '%.'); }
   for (const u of S.units) if (u.own !== 'p') u.mp = maxMP(u);
   rivalsTurn();
   nativesTurn();
-  for (const u of S.units) if (u.own === 'p') u.mp = u.task ? 0 : maxMP(u);
+  for (const u of S.units) if (u.own === 'p') u.mp = u.task || u.drain ? 0 : maxMP(u);
   for (const u of S.units) if (u.own === 'p' && u.path && !u.inColony) advance(u);
   updateVis();
   if (!S.over) {
@@ -91,7 +92,7 @@ export function endTurn() {
   }
 }
 
-export const movable = () => S.units.filter(u => u.own === 'p' && !u.inColony && !u.aboard && !u.mission && u.mp > 0 && !u.path && !u.sentry && !u.task);
+export const movable = () => S.units.filter(u => u.own === 'p' && !u.inColony && !u.aboard && !u.mission && u.mp > 0 && !u.path && !u.sentry && !u.task && !u.drain);
 
 export function serialize() { return JSON.stringify(S); }
 export function deserialize(txt: string): boolean {

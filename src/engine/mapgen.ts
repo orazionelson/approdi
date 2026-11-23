@@ -28,6 +28,7 @@ export function genMap(seed: number): GeneratedMap {
     else if (e > LAND + .18) t = 'colline';
     else if (m > .6 && e < LAND + .07) t = 'palude';
     else if (m > .5) t = 'foresta';
+    else if (m < .27 && e < LAND + .15) t = 'deserto';
     else if (m < .36) t = 'brughiera';
     else t = 'prateria';
     map[i] = { t, res: null, seen: 0, ruin: 0, owner: 0 };

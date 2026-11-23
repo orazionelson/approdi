@@ -11,6 +11,7 @@ import { updateVis } from '../engine/state';
 import { cam, centerOn, ensureVisible, flags, pickHex, zoomAt, view } from '../render/camera';
 import { inb } from '../engine/hex';
 import { setCourse } from '../engine/school';
+import { startDrain } from '../engine/missions';
 import { play, audio, setMusic, setSfx, unlockAudio } from '../audio/sound';
 import { settings, setSeaAnim } from '../render/terrain';
 import { ui, selUnit } from './state';
@@ -128,6 +129,8 @@ export function initActions() {
       case 'board': if (su) { const s = U(id); const err = s ? boardShip(su, s) : null; if (err) toast(err); else if (s) ui.sel = { kind: 'unit', id: s.id }; refresh(); } break;
       case 'arm': if (su) { const err = armUnit(su); if (err) toast(err); refresh(); } break;
       case 'disarm': if (su) { disarmUnit(su); refresh(); } break;
+      case 'drain': if (su) { const err = startDrain(su); if (err) toast(err); else play('hammer'); refresh(); } break;
+      case 'canceldrain': if (su) { su.drain = null; refresh(); } break;
       case 'mount': if (su) { const err = mountUnit(su); if (err) toast(err); refresh(); } break;
       case 'dismount': if (su) { dismountUnit(su); refresh(); } break;
       case 'skip': if (su) { su.sentry = 1; su.path = null; selectNext(false); refresh(); } break;

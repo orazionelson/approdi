@@ -37,6 +37,7 @@ const SKILL_LOOK: Record<SkillKey, Omit<Look, 'trousers'>> = {
   tessitore: { tunic: '#8a4a72', hat: 'scarf', hatCol: '#d6a0c0', tool: 'spool' },
   oratore: { tunic: '#1f4f49', hat: 'top', hatCol: '#1b1b1b', tool: 'scroll', belt: '#c9a84a' },
   esploratore: { tunic: '#7a6a44', hat: 'cap', hatCol: '#5a4028', tool: 'none', belt: '#3b2a1a' },
+  agronomo: { tunic: '#7a8a2c', hat: 'straw', hatCol: '#d9b25a', tool: 'fork', apron: '#c9b27a' },
   veterano: { tunic: '#2d3f5c', hat: 'tricorn', hatCol: '#1d1d1d', tool: 'none', belt: '#e6dcc4' },
   missionario: { tunic: '#4a3a2c', hat: 'top', hatCol: '#2a2119', tool: 'scroll', belt: '#c9b27a' },
 };

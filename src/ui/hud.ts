@@ -11,7 +11,7 @@ import { defenseOf, unitStr } from '../engine/combat';
 import { movable } from '../engine/game';
 import { HOLDS, HORSES_PER_RIDER } from '../engine/data';
 import { dist } from '../engine/hex';
-import { canTeach, TEACH_TURNS } from '../engine/missions';
+import { canTeach, TEACH_TURNS, canDrain, DRAIN_TURNS } from '../engine/missions';
 import { flags } from '../render/camera';
 import { ui, selUnit } from './state';
 import { renderModal } from './modals';
@@ -26,6 +26,7 @@ export function yieldsText(t: Tile) {
 }
 export function skillDesc(k: string) {
   const sk = SKILL[k as keyof typeof SKILL];
+  if (k === 'agronomo') return 'Produce il doppio di cibo a terra e sa bonificare le paludi, trasformandole in prateria';
   if (k === 'veterano') return 'Combatte meglio: armato ha forza 3, a cavallo 4';
   if (k === 'missionario') return 'Entrando in un villaggio vi fonda una missione: rapporti distesi e doni periodici';
   if (k === 'esploratore') return 'Una casella in più a turno, vista più ampia; doni migliori dai villaggi e più fortuna nelle rovine';
@@ -56,6 +57,10 @@ function unitPanel(su: NonNullable<ReturnType<typeof selUnit>>) {
   if (su.type === 'colono') {
     const t = T(su.c, su.r), c0 = colonyAt(su.c, su.r), col = c0 && c0.own === 'p' ? c0 : undefined, ship = su.aboard ? U(su.aboard) : undefined;
     h += `<h2>${esc(unitName(su))}</h2><div class="sub">${ship ? 'A bordo della ' + esc(unitName(ship)) : tname(t)} · movimento <span class="num">${su.mp}/${maxMP(su)}</span></div>`;
+    if (su.drain) {
+      return h + `<div class="hint">Bonifica in corso: la palude diventerà prateria tra ${su.drain} ${su.drain === 1 ? 'turno' : 'turni'}.</div>
+        <div class="row"><button class="btn primary" data-act="end">Fine turno</button><button class="btn" data-act="canceldrain">Annulla bonifica</button></div>`;
+    }
     if (su.task) {
       return h + `<div class="hint">Cantiere aperto: il colono sta costruendo. La colonia sarà pronta all’inizio del prossimo turno.</div>
         <div class="row"><button class="btn primary" data-act="end">Fine turno</button><button class="btn" data-act="cancelsite">Annulla cantiere</button></div>`;
@@ -78,6 +83,7 @@ function unitPanel(su: NonNullable<ReturnType<typeof selUnit>>) {
     if (col && su.armed) h += `<button class="btn" data-act="disarm">Disarma</button>`;
     if (col && !su.mounted) h += `<button class="btn" data-act="mount" ${(col.store.cavalli || 0) >= HORSES_PER_RIDER ? '' : 'disabled'} title="Usa ${HORSES_PER_RIDER} cavalli della colonia">Monta a cavallo (${HORSES_PER_RIDER} cavalli)</button>`;
     if (col && su.mounted) h += `<button class="btn" data-act="dismount">Smonta</button>`;
+    if (!ship && !col && su.skill === 'agronomo' && t.t === 'palude') h += `<button class="btn" data-act="drain" ${canDrain(su) ? 'disabled' : ''}>Bonifica (${DRAIN_TURNS} turni)</button>`;
     h += `<button class="btn" data-act="skip">Riposa <kbd>S</kbd></button>`;
     if (su.path) h += `<button class="btn" data-act="cancelpath">Annulla rotta</button>`;
     h += '</div>';
@@ -144,6 +150,8 @@ export function renderPanel() {
         if (t.owner && C(t.owner)) h += `<span>Territorio di</span><span>${esc(C(t.owner)!.name)}</span>`;
         h += '</div>';
       }
+      if (t.t === 'palude') h += `<div class="hint">Palude: rende poco. Un agronomo (agricoltore diplomato al Collegio) può bonificarla in prateria.</div>`;
+      if (t.t === 'deserto') h += `<div class="hint">Deserto: non produce nulla${t.searched ? '' : ', ma sotto la sabbia può esserci un tesoro: mandaci un colono'}.</div>`;
       if (t.ruin) h += `<div class="hint">Rovine di un avamposto: un colono può esplorarle.</div>`;
       if (t.treasure) h += `<div class="hint">Qui è sepolto un tesoro dimenticato: manda un colono a prenderlo.</div>`;
     }

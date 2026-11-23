@@ -101,3 +101,39 @@ export function ruinOutcome(u: Unit) {
   return 'Le rovine sono vuote: qualcuno è passato prima di voi.';
 }
 export const treasureAt = (c: number, r: number) => inb(c, r) ? S.map[idx(c, r)].treasure || 0 : 0;
+
+// ======================= BONIFICHE E DESERTI =======================
+export const DRAIN_TURNS = 4;
+export function canDrain(u: Unit): string | null {
+  if (u.skill !== 'agronomo') return 'Solo un agronomo sa bonificare una palude.';
+  if (u.inColony || u.aboard || u.task) return 'Serve un agronomo a terra.';
+  if (T(u.c, u.r).t !== 'palude') return 'Qui non c’è una palude.';
+  if (u.mp <= 0) return 'Movimento esaurito: potrai iniziare il prossimo turno.';
+  return null;
+}
+export function startDrain(u: Unit): string | null {
+  const why = canDrain(u); if (why) return why;
+  u.drain = DRAIN_TURNS; u.mp = 0; u.path = null; u.sentry = 0;
+  log('L’agronomo comincia a scavare canali di scolo: la palude sarà bonificata tra ' + DRAIN_TURNS + ' turni.', u.c, u.r);
+  return null;
+}
+/** A fine turno le bonifiche avanzano; finita la bonifica la palude diventa prateria. */
+export function drainTurn() {
+  for (const u of S.units.filter(x => x.drain)) {
+    if (T(u.c, u.r).t !== 'palude' || u.inColony || u.aboard) { u.drain = null; continue; }
+    u.drain!--;
+    if (u.drain! > 0) continue;
+    u.drain = null;
+    T(u.c, u.r).t = 'prateria';
+    if (u.own === 'p') log('Bonifica finita: la palude è diventata una fertile prateria.', u.c, u.r);
+  }
+}
+/** Chi attraversa un deserto per la prima volta può trovare qualcosa sotto la sabbia. */
+export function searchDesert(u: Unit) {
+  const t = T(u.c, u.r);
+  if (t.t !== 'deserto' || t.searched || u.own !== 'p' || u.type !== 'colono') return;
+  t.searched = 1;
+  if (Math.random() >= (isScout(u) ? .25 : .12)) return;
+  const g = rnd(15, 40) * 10; S.gold += g;
+  log('Ritrovato un tesoro sepolto nella sabbia: ' + g + ' monete!', u.c, u.r);
+}

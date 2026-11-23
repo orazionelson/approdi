@@ -7,7 +7,7 @@ import { colWorkers, log, unitName, type Colony, type Unit } from './state';
 export const BASIC: SkillKey[] = ['agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore'];
 export const COURSES: { to: SkillKey; level: 1 | 2 | 3 }[] = [
   ...BASIC.map(to => ({ to, level: 1 as const })),
-  { to: 'veterano', level: 2 }, { to: 'esploratore', level: 2 },
+  { to: 'veterano', level: 2 }, { to: 'esploratore', level: 2 }, { to: 'agronomo', level: 2 },
   { to: 'oratore', level: 3 }, { to: 'missionario', level: 3 },
 ];
 export const STUDY_TURNS: Record<1 | 2 | 3, number> = { 1: 4, 2: 6, 3: 8 };
@@ -21,6 +21,7 @@ export function coursesFor(col: Colony, u: Unit) {
   return COURSES.filter(c => {
     if (c.level > lvl || c.to === u.skill) return false;
     // la Scuola è per chi non ha un mestiere; Collegio e Accademia per chi ne ha già uno di base
+    if (c.to === 'agronomo') return u.skill === 'agricoltore';
     return c.level === 1 ? !u.skill : !!u.skill && BASIC.includes(u.skill);
   });
 }

@@ -12,7 +12,7 @@ export const GC: Record<Good, string> = { cibo: '#d9a92c', legno: '#8a5a33', min
 /** Prezzo base all'Emporio, in oro per 100 unità. */
 export const BASEP: Record<Good, number> = { cibo: 60, legno: 70, minerale: 120, fibra: 140, assi: 240, attrezzi: 300, tessuti: 520, cavalli: 220, pellicce: 380 };
 
-export type TerrainKey = 'oceano' | 'mare' | 'prateria' | 'brughiera' | 'foresta' | 'palude' | 'colline' | 'montagna' | 'emporio';
+export type TerrainKey = 'oceano' | 'mare' | 'prateria' | 'brughiera' | 'foresta' | 'palude' | 'colline' | 'montagna' | 'deserto' | 'emporio';
 export interface TerrainDef { n: string; water?: boolean; cost?: number; y: GoodMap; col: string }
 export const TERR: Record<TerrainKey, TerrainDef> = {
   oceano: { n: 'Mare aperto', water: true, y: { cibo: 1 }, col: '#1d4a66' },
@@ -20,9 +20,10 @@ export const TERR: Record<TerrainKey, TerrainDef> = {
   prateria: { n: 'Prateria', cost: 1, y: { cibo: 3, fibra: 2 }, col: '#9db85b' },
   brughiera: { n: 'Brughiera', cost: 1, y: { cibo: 2, fibra: 1, minerale: 1 }, col: '#bba96c' },
   foresta: { n: 'Foresta', cost: 2, y: { legno: 3, cibo: 1 }, col: '#5b8843' },
-  palude: { n: 'Palude', cost: 2, y: { cibo: 1, fibra: 2, legno: 1 }, col: '#6c8c72' },
+  palude: { n: 'Palude', cost: 2, y: { cibo: 1, fibra: 1 }, col: '#6c8c72' },
   colline: { n: 'Colline', cost: 2, y: { minerale: 3, cibo: 1 }, col: '#a8955e' },
   montagna: { n: 'Montagne', cost: 3, y: { minerale: 4 }, col: '#8b867b' },
+  deserto: { n: 'Deserto', cost: 2, y: {}, col: '#d9c08a' },
   emporio: { n: 'Emporio della Compagnia', cost: 1, y: {}, col: '#cdb486' },
 };
 
@@ -52,7 +53,7 @@ export const BLD: Record<BuildingKey, BuildingDef> = {
 };
 export const BUILDING_KEYS = Object.keys(BLD) as BuildingKey[];
 
-export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore' | 'esploratore' | 'veterano' | 'missionario';
+export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore' | 'esploratore' | 'veterano' | 'missionario' | 'agronomo';
 export interface SkillDef { n: string; g?: Good; b?: BuildingKey; land?: boolean; water?: boolean; col: string }
 export const SKILL: Record<SkillKey, SkillDef> = {
   agricoltore: { n: 'Agricoltore', g: 'cibo', land: true, col: '#d9a92c' },
@@ -67,6 +68,7 @@ export const SKILL: Record<SkillKey, SkillDef> = {
   esploratore: { n: 'Esploratore', col: '#6b7f3a' },
   veterano: { n: 'Veterano', col: '#2d3f5c' },
   missionario: { n: 'Missionario', col: '#5b4a3a' },
+  agronomo: { n: 'Agronomo', g: 'cibo', land: true, col: '#7a8a2c' },
 };
 /** Cavalli che servono per montare in sella, e che tornano nella stalla quando si smonta. */
 export const HORSES_PER_RIDER = 25;
