@@ -13,7 +13,7 @@ const IN = process.argv[2] || 'art/originali';
 const OUT = process.argv[3] || 'art';
 
 const PEOPLE = ['colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
-const PLACES = ['colonia_1', 'colonia_2', 'colonia_3', 'colonia_4', 'palizzata_retro', 'palizzata_fronte', 'cantiere_1', 'cantiere_2', 'cantiere_3', 'villaggio_1', 'villaggio_2', 'villaggio_3', 'emporio'];
+const PLACES = ['palizzata', 'colonia_1', 'colonia_2', 'colonia_3', 'colonia_4', 'palizzata_retro', 'palizzata_fronte', 'cantiere_1', 'cantiere_2', 'cantiere_3', 'villaggio_1', 'villaggio_2', 'villaggio_3', 'emporio'];
 
 // Tele della scheda tecnica (già a doppia definizione rispetto a come appaiono sullo schermo).
 // fit: quanto deve misurare il soggetto; anchor: dove va il punto di appoggio.
@@ -34,7 +34,7 @@ const AUTO_MASK = {
   colonia_1: { satMax: .16, val: .55, top: .22, blob: true, what: 'la bandiera' },
 };
 // Le colonie crescono con lo stadio: l'avamposto occupa meno spazio della cittadina.
-const SIZE = { colonia_1: .8, colonia_2: .88, colonia_3: .95, colonia_4: 1 };
+const SIZE = { colonia_1: .8, colonia_2: .88, colonia_3: .95, colonia_4: 1, palizzata: 1.08 };
 function hsv(r, g, b) {
   r /= 255; g /= 255; b /= 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -211,6 +211,59 @@ function feetX(rgba, w, b) {
   return n ? sum / n : (b.x0 + b.x1) / 2;
 }
 
+/**
+ * Palizzata: da un recinto completo ricava la metà dietro (disegnata prima delle case) e quella davanti (dopo).
+ * Per ogni colonna i pali sono le file di pixel scuri: quella in alto è la parete di fondo, quella in basso la
+ * parete davanti; il terreno chiaro (dentro e fuori) viene scartato.
+ */
+function splitPalisade(px, w, h) {
+  const lum = i => (px[i] + px[i + 1] + px[i + 2]) / 3;
+  const wall = (x, y) => lum((y * w + x) * 4) < 124;
+  const GAP = Math.round(h * .012);
+  // 1. file scure per colonna (pali), unendo i piccoli spazi tra un palo e l'altro
+  const runs = [];
+  for (let x = 0; x < w; x++) {
+    const rs = []; let y = 0;
+    while (y < h) {
+      if (!wall(x, y)) { y++; continue; }
+      let y0 = y, y1 = y, gap = 0;
+      for (y = y + 1; y < h; y++) { if (wall(x, y)) { y1 = y; gap = 0; } else if (++gap > GAP) break; }
+      rs.push([y0, y1]);
+    }
+    runs.push(rs.filter(([a, b]) => b - a > h * .05));
+  }
+  const inRun = new Uint8Array(w * h);
+  runs.forEach((rs, x) => { for (const [y0, y1] of rs) for (let y = y0; y <= y1; y++) inRun[y * w + x] = 1; });
+  // 2. ovale della base e altezza dei pali, misurati sulle colonne centrali dove si vedono entrambe le pareti
+  const cols = runs.map((r, x) => r.length ? x : -1).filter(x => x >= 0);
+  const xmin = cols[0], xmax = cols[cols.length - 1], cx = (xmin + xmax) / 2, a = (xmax - xmin) / 2;
+  const med = v => v.sort((p, q) => p - q)[v.length >> 1], pct = (v, k) => v.sort((p, q) => p - q)[Math.floor(v.length * k)];
+  const yb = [], yf = [], hb = [], hf = [];
+  for (let x = Math.round(cx - a * .3); x <= cx + a * .3; x++) {
+    const r = runs[x]; if (!r || r.length < 2) continue;
+    yb.push(r[0][1]); yf.push(r[r.length - 1][1]); hb.push(r[0][1] - r[0][0]); hf.push(r[r.length - 1][1] - r[r.length - 1][0]);
+  }
+  if (!yb.length) throw new Error('palizzata: non trovo le due pareti del recinto');
+  const yB = med(yb), yF = med(yf), cy = (yB + yF) / 2, bb = (yF - yB) / 2;
+  const HB = pct(hb, .8) * 1.1, HF = pct(hf, .8) * 1.1;
+  // 3. ogni pixel scuro appartiene alla parete davanti se sta sopra la base anteriore entro l'altezza dei pali,
+  //    altrimenti a quella di fondo; il terreno fuori da queste fasce si scarta
+  const back = Buffer.alloc(px.length), front = Buffer.alloc(px.length);
+  for (let x = Math.max(0, Math.floor(xmin - 4)); x <= Math.min(w - 1, xmax + 4); x++) {
+    const t = (x - cx) / (a * 1.02), e = bb * Math.sqrt(Math.max(0, 1 - t * t));
+    const f = cy + e, k = cy - e;
+    for (let y = 0; y < h; y++) {
+      const i = (y * w + x) * 4, L = lum(i);
+      if (L >= 130 || !inRun[y * w + x]) continue;
+      const alpha = L < 108 ? 255 : Math.round(255 * (130 - L) / 22);
+      const buf = y <= f && y >= f - HF ? front : y <= k + 2 && y >= k - HB ? back : null;
+      if (!buf) continue;
+      buf[i] = px[i]; buf[i + 1] = px[i + 1]; buf[i + 2] = px[i + 2]; buf[i + 3] = alpha;
+    }
+  }
+  return { back, front };
+}
+
 async function prepare(file, name, kind, shared) {
   const K = KINDS[kind];
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -222,7 +275,13 @@ async function prepare(file, name, kind, shared) {
     // maschera in JPEG: bianco = tinta, nero = niente → la luminosità diventa trasparenza
     rgba = Buffer.alloc(data.length);
     for (let i = 0; i < data.length; i += 4) { const l = (data[i] + data[i + 1] + data[i + 2]) / 3; rgba[i] = rgba[i + 1] = rgba[i + 2] = 255; rgba[i + 3] = l > 128 ? 255 : 0; }
-  } else if (opaque) {
+  }
+  let split = null;
+  if (name === 'palizzata') {
+    split = splitPalisade(data, w, h);
+    rgba = Buffer.alloc(data.length);
+    for (let i = 3; i < data.length; i += 4) rgba[i] = Math.max(split.back[i], split.front[i]);
+  } else if (opaque && !isMask) {
     const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin', kind === 'ship', kind === 'person', name === 'emporio' || name === 'rovine'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
   }
   const b = shared?.bbox ?? bbox(rgba, w, h);
@@ -268,6 +327,11 @@ async function prepare(file, name, kind, shared) {
       .composite([{ input, left, top }]).webp({ quality: 88, alphaQuality: 95, effort: 6, smartSubsample: true }).toFile(f);
     return f;
   };
+  if (split) {
+    await place(split.back, 'palizzata_retro');
+    const outFile = await place(split.front, 'palizzata_fronte');
+    return { outFile, kind, warn, scale, bbox: b, ax, anchorRow };
+  }
   const outFile = await place(rgba, name);
   const spec = AUTO_MASK[name] ?? AUTO_MASK[name.replace(/_cammina_\d$/, '').replace(/_\d$/, '')];
   if (spec && !isMask) {
