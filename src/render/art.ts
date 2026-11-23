@@ -7,7 +7,13 @@ import { faceOf, isMoving, clamp01, ease } from './anim';
 import { reduceMotion } from './terrain';
 
 // Vite include nella build ogni immagine (PNG o WebP) delle cartelle personaggi, navi e luoghi.
-const urls = import.meta.glob(['/art/{personaggi,navi,luoghi}/*.{png,webp}'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const urls = import.meta.glob(['/art/{personaggi,navi,luoghi,edifici}/*.{png,webp}'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** Indirizzo dell'illustrazione di un edificio, per mostrarla nei pannelli HTML. */
+export function buildingArt(key: string): string | null {
+  if (key === 'palizzata') key = 'palizzata_edificio'; // 'palizzata' è già il recinto sulla mappa
+  for (const ext of ['webp', 'png']) { const u = urls['/art/edifici/' + key + '.' + ext]; if (u) return u; }
+  return null;
+}
 const imgs = new Map<string, HTMLImageElement>();
 let ctx: CanvasRenderingContext2D;
 export function setArtCtx(c: CanvasRenderingContext2D) { ctx = c; }
@@ -106,7 +112,9 @@ export function artPerson(u: Unit, x: number, y: number, s: number, t: number, d
   if (u.mounted) return artRider(u, x, y, s, t, dim);
   const kind = u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono');
   const base = 'personaggi/' + kind;
-  let key = variant(base, u.id) ?? (kind === 'esploratore' ? variant('personaggi/colono', u.id) : null);
+  // figure senza immagine propria: si usa quella più vicina
+  const FALLBACK: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore' };
+  let key = variant(base, u.id) ?? (FALLBACK[kind] ? variant('personaggi/' + FALLBACK[kind], u.id) : null);
   if (!key) return false;
   let bob = 0;
   if (isMoving(u.id) && !reduceMotion) {

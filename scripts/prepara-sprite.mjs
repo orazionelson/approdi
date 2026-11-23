@@ -13,6 +13,7 @@ const IN = process.argv[2] || 'art/originali';
 const OUT = process.argv[3] || 'art';
 
 const PEOPLE = ['esploratore', 'cavaliere', 'cavaliere_armato', 'colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
+const BUILDINGS = ['falegnameria', 'fucina', 'tessitoria', 'consiglio', 'palizzata_edificio', 'magazzino', 'molo', 'scuderia', 'officine', 'scuola', 'collegio', 'accademia'];
 const PLACES = ['palizzata', 'colonia_1', 'colonia_2', 'colonia_3', 'colonia_4', 'palizzata_retro', 'palizzata_fronte', 'cantiere_1', 'cantiere_2', 'cantiere_3', 'villaggio_1', 'villaggio_2', 'villaggio_3', 'emporio'];
 
 // Tele della scheda tecnica (già a doppia definizione rispetto a come appaiono sullo schermo).
@@ -22,6 +23,8 @@ const KINDS = {
   ship: { dir: 'navi', W: 512, H: 384, fitW: 400, maxH: 288, ax: 256, ay: 300 },
   // luoghi: il fondo dello spiazzo va a circa l'83% dell'altezza, così il suo centro cade sul punto di appoggio (75%)
   place: { dir: 'luoghi', W: 512, H: 384, fitW: 410, maxH: 305, ax: 256, ay: 318 },
+  // edifici: piccole illustrazioni per i pannelli della colonia
+  building: { dir: 'edifici', W: 256, H: 192, fitW: 228, maxH: 172, ax: 128, ay: 180 },
   ruin: { dir: 'luoghi', W: 384, H: 288, fitW: 300, maxH: 228, ax: 192, ay: 239 },
 };
 
@@ -96,6 +99,7 @@ function classify(name) {
   if (PEOPLE.includes(root) || /^colono_martella_\d$/.test(base)) return 'person';
   if (root === 'veliero') return 'ship';
   if (base === 'rovine' || base === 'tesoro') return 'ruin';
+  if (BUILDINGS.includes(base)) return 'building';
   if (PLACES.includes(base) || /^villaggio_\d$/.test(base)) return 'place';
   return null;
 }
@@ -300,7 +304,7 @@ async function prepare(file, name, kind, shared) {
     rgba = Buffer.alloc(data.length);
     for (let i = 3; i < data.length; i += 4) rgba[i] = Math.max(split.back[i], split.front[i]);
   } else if (opaque && !isMask) {
-    const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin', kind === 'ship', kind === 'person', name === 'emporio' || name === 'rovine'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
+    const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin' || kind === 'building', kind === 'ship', kind === 'person', name === 'emporio' || name === 'rovine'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
   }
   const b = shared?.bbox ?? bbox(rgba, w, h);
   if (!b) throw new Error('immagine vuota dopo aver tolto lo sfondo');

@@ -4,7 +4,7 @@ import { idx, nbrs, dist, inb, type Pt } from './hex';
 import { S, T, maxMP, colonyAt, villageAt, isEmporio, shipAt, holdsUsed, passengers, addUnit, log, unitName, updateVis, revealRadius, type Unit, type Tile, type Village } from './state';
 import { foreignAt, isArmedU, atWar, ownerOf, resolveAttack, type Foreign } from './combat';
 import { emit } from './events';
-import { canTeach, startTeaching, collectTreasure, ruinOutcome, isScout, placeTreasure } from './missions';
+import { canTeach, canFoundMission, foundMission, startTeaching, collectTreasure, ruinOutcome, isScout, placeTreasure } from './missions';
 
 export const moveCost = (u: Unit, t: Tile) => u.type === 'nave' ? 1 : (TERR[t.t].cost || 1);
 
@@ -106,7 +106,7 @@ export function advance(u: Unit) {
     const v = villageAt(nc, nr);
     if (v && u.type === 'colono') {
       u.path = null; u.mp = 0; if (u.aboard) u.aboard = 0;
-      if (canTeach(u, v)) startTeaching(u, v); else visitVillage(u, v);
+      if (canFoundMission(u, v)) foundMission(u, v); else if (canTeach(u, v)) startTeaching(u, v); else visitVillage(u, v);
       break;
     }
     if (u.type === 'colono' && TERR[t.t].water && t.seen) {

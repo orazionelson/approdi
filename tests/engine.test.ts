@@ -220,3 +220,60 @@ describe('cavalli ed esploratori', () => {
     expect(S.market.pellicce).toBeGreaterThan(0);
   });
 });
+
+import { coursesFor, setCourse, STUDY_TURNS } from '../src/engine/school';
+import { build } from '../src/engine/colony';
+import { unitStr } from '../src/engine/combat';
+import { canFoundMission, foundMission } from '../src/engine/missions';
+
+describe('scuola, veterani e missionari', () => {
+  it('collegio e accademia richiedono il livello precedente', () => {
+    newGame(5);
+    const [c, r] = coastalSite();
+    const col = makeColony('p', c, r); joinColony(addUnit('colono', c, r), col);
+    col.store.assi = 500; col.store.attrezzi = 200; col.store.tessuti = 100;
+    expect(build(col, 'collegio')).toBe(false);
+    expect(build(col, 'scuola')).toBe(true);
+    expect(build(col, 'accademia')).toBe(false);
+    expect(build(col, 'collegio')).toBe(true);
+    expect(build(col, 'accademia')).toBe(true);
+  });
+  it('un colono senza mestiere studia 4 turni e diventa esperto', () => {
+    newGame(5);
+    const [c, r] = coastalSite();
+    const col = makeColony('p', c, r); joinColony(addUnit('colono', c, r, 'agricoltore'), col);
+    col.b.scuola = 1; col.store.cibo = 200;
+    const st = addUnit('colono', c, r);
+    expect(assignJob(col, st, { k: 'b', b: 'scuola' })).toBeNull();
+    expect(setCourse(col, st, 'fabbro')).toBeNull();
+    expect(setCourse(col, st, 'veterano')).toMatch(/non è disponibile/);
+    for (let i = 0; i < STUDY_TURNS[1]; i++) endTurn();
+    expect(st.skill).toBe('fabbro');
+    expect(st.course).toBeNull();
+    expect(st.job && st.job.k === 'b' && st.job.b === 'scuola').toBeFalsy();
+  });
+  it('un esperto ha bisogno del collegio; il veterano armato ha forza 3', () => {
+    newGame(5);
+    const [c, r] = coastalSite();
+    const col = makeColony('p', c, r); joinColony(addUnit('colono', c, r), col);
+    col.b.scuola = 1;
+    const ex = addUnit('colono', c, r, 'boscaiolo');
+    expect(assignJob(col, ex, { k: 'b', b: 'scuola' })).toMatch(/Collegio/);
+    col.b.collegio = 1;
+    expect(coursesFor(col, ex).map(x => x.to)).toEqual(['veterano', 'esploratore']);
+    const v = addUnit('colono', c, r, 'veterano'); v.armed = 1;
+    expect(unitStr(v)).toBe(3);
+    v.mounted = 1; expect(unitStr(v)).toBe(4);
+  });
+  it('il missionario fonda una missione che tiene bassa la tensione', () => {
+    newGame(9);
+    const v = S.villages[0]; v.ten.p = 90;
+    const m = addUnit('colono', v.c, v.r, 'missionario');
+    expect(canFoundMission(m, v)).toBe(true);
+    foundMission(m, v);
+    expect(v.mission).toBe(1);
+    expect(S.units.includes(m)).toBe(false);
+    for (let i = 0; i < 5; i++) endTurn();
+    expect(v.ten.p).toBeLessThanOrEqual(40);
+  });
+});

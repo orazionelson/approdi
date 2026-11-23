@@ -5,6 +5,8 @@ import { S, T, U, C, villageAt, mapUnitsAt, shipAt, passengers, holdsUsed, roomF
 import { calcColony, centerOut, capOf, workerTileOut, goodsOfTile, bldWorkers, canAfford, tname } from '../engine/colony';
 import { foreignAt, ownerOf, odds, defenseOf, isArmedU, relLabel, PEACE_COST } from '../engine/combat';
 import { ui } from './state';
+import { buildingArt } from '../render/art';
+import { coursesFor, schoolLevel, LEVEL_NAME } from '../engine/school';
 import { $, esc, sw, yieldsText, dotColor, skillDesc } from './hud';
 
 export function openModal(kind: NonNullable<typeof ui.modal>, arg: number | string | null = null) {
@@ -28,6 +30,16 @@ export function renderModal() {
   m.innerHTML = h;
 }
 
+/** Illustrazione dell'edificio, o una sagoma finché manca. */
+function bImg(key: string) {
+  const url = buildingArt(key);
+  if (url) return `<img class="bimg" src="${url}" alt="" loading="lazy">`;
+  return `<span class="bimg ph" aria-hidden="true"><svg viewBox="0 0 64 48"><path d="M10 40V22l22-14 22 14v18z" fill="currentColor" opacity=".25"/><path d="M6 24 32 7l26 17" fill="none" stroke="currentColor" stroke-width="3" opacity=".5"/><rect x="27" y="28" width="10" height="12" fill="currentColor" opacity=".4"/></svg></span>`;
+}
+function schoolDesc(col: Colony) {
+  const l = schoolLevel(col);
+  return l >= 3 ? 'Mestieri di base, veterani, esploratori, oratori e missionari' : l === 2 ? 'Mestieri di base, veterani ed esploratori' : 'Insegna i mestieri di base ai coloni che non ne hanno uno';
+}
 function chip(u: Unit) {
   const pk = ui.picked === u.id;
   return `<button class="chip ${pk ? 'picked' : ''}" data-act="pick" data-id="${u.id}"><span class="dot" style="border-color:${pk ? '' : dotColor(u.skill)}"></span>${esc(unitName(u))}</button>`;
@@ -63,18 +75,22 @@ function colonyHTML(col: Colony) {
   for (const key of BUILDING_KEYS) {
     const B = BLD[key]; if (!col.b[key] || !B.work) continue;
     const bw = bldWorkers(col, key);
-    h += `<div class="bcard ${pu ? 'target' : ''}" data-act="bld" data-b="${key}" tabindex="0"><span class="bn">${B.n}</span><span class="meta" style="font-size:12px">${B.d}</span><span class="slots">${bw.map(chip).join('')}${'<span class="slot">libero</span>'.repeat(Math.max(0, 3 - bw.length))}</span>`;
+    h += `<div class="bcard ${pu ? 'target' : ''}" data-act="bld" data-b="${key}" tabindex="0"><span class="bhead">${bImg(key === 'scuola' ? (['scuola', 'collegio', 'accademia'][schoolLevel(col) - 1] ?? 'scuola') : key)}<span><span class="bn">${key === 'scuola' ? LEVEL_NAME[schoolLevel(col) as 1 | 2 | 3] : B.n}</span><span class="meta" style="font-size:12px;display:block">${key === 'scuola' ? schoolDesc(col) : B.d}</span></span></span><span class="slots">${bw.map(chip).join('')}${'<span class="slot">libero</span>'.repeat(Math.max(0, 3 - bw.length))}</span>`;
+    if (key === 'scuola') for (const st of bw) {
+      const cs = coursesFor(col, st);
+      h += `<span class="course"><b>${esc(unitName(st))}</b> studia da ${st.course ? SKILL[st.course.to].n.toLowerCase() + ' · ' + st.course.left + (st.course.left === 1 ? ' turno' : ' turni') : '—'}${cs.length > 1 ? `<span class="goods">${cs.map(c => `<button class="gbtn ${st.course?.to === c.to ? 'on' : ''}" data-act="course" data-id="${st.id}" data-s="${c.to}">${SKILL[c.to].n}</button>`).join('')}</span>` : ''}</span>`;
+    }
     if (key === 'consiglio') h += `<span>+${r.bout.consiglio || 1} autonomia</span>`;
-    else if (bw.length) h += `<span>Produce ${r.bout[key] || 0} ${GN[B.out!].toLowerCase()}${r.short[key] ? ` <span class="neg">· manca ${GN[B.in!].toLowerCase()}</span>` : ''}</span>`;
+    else if (bw.length && B.out) h += `<span>Produce ${r.bout[key] || 0} ${GN[B.out!].toLowerCase()}${r.short[key] ? ` <span class="neg">· manca ${GN[B.in!].toLowerCase()}</span>` : ''}</span>`;
     h += '</div>';
   }
   h += '</div>';
-  const todo = BUILDING_KEYS.filter(k => BLD[k].cost && !col.b[k]);
+  const todo = BUILDING_KEYS.filter(k => BLD[k].cost && !col.b[k] && (!BLD[k].requires || col.b[BLD[k].requires!]));
   if (todo.length) {
     h += `<div class="label">Costruzioni</div><div class="buildlist">`;
     for (const k of todo) {
       const B = BLD[k], ok = canAfford(col, B.cost);
-      h += `<div class="buildrow"><div><b>${B.n}</b><small>${B.d}</small><small>Costo: ${Object.entries(B.cost!).map(([g, a]) => `<span class="${(col.store[g as keyof typeof GN] || 0) >= a! ? '' : 'neg'}">${a} ${GN[g as keyof typeof GN].toLowerCase()} (${col.store[g as keyof typeof GN] || 0})</span>`).join(', ')}</small></div><button class="btn small ${ok ? 'primary' : ''}" data-act="build" data-b="${k}" ${ok ? '' : 'disabled'}>Costruisci</button></div>`;
+      h += `<div class="buildrow">${bImg(k)}<div style="flex:1"><b>${B.n}</b><small>${B.d}</small><small>Costo: ${Object.entries(B.cost!).map(([g, a]) => `<span class="${(col.store[g as keyof typeof GN] || 0) >= a! ? '' : 'neg'}">${a} ${GN[g as keyof typeof GN].toLowerCase()} (${col.store[g as keyof typeof GN] || 0})</span>`).join(', ')}</small></div><button class="btn small ${ok ? 'primary' : ''}" data-act="build" data-b="${k}" ${ok ? '' : 'disabled'}>Costruisci</button></div>`;
     }
     h += '</div>';
   }
@@ -123,6 +139,7 @@ function helpHTML(intro: boolean) {
   <p><b>Rivali.</b> Casa Velmar e la Lega di Ostro colonizzano le stesse terre e puntano alla stessa Carta: se ci arrivano prima, perdete. Fondare colonie vicino alle loro peggiora i rapporti, fino alla guerra. Dal pannello Diplomazia potete dichiarare guerra o comprare la pace.</p>
   <p><b>Nativi.</b> Ogni colonia vicina a un villaggio ne aumenta la tensione. Oltre la soglia «Irritati» i guerrieri razziano merci o incendiano edifici. I doni (100 oro, dal pannello Diplomazia) calmano gli animi.</p>
   <p><b>Esploratori e cavalli.</b> L’esploratore si muove di una casella in più e vede più lontano; nelle rovine trova sempre qualcosa e i villaggi gli affidano doni migliori, a volte la mappa di un tesoro. I cavalli si comprano all’Emporio e, in una colonia con la Scuderia, si moltiplicano usando il cibo in avanzo. Con 25 cavalli qualunque colono monta in sella: una casella in più, vista più ampia, e una milizia a cavallo combatte con forza 3.</p>
+  <p><b>Scuola.</b> Nella Scuola un colono senza mestiere studia 4 turni e diventa esperto nel mestiere che scegliete. Con il Collegio un esperto può diventare veterano (combatte meglio) o esploratore in 6 turni; con l’Accademia oratore o missionario in 8. Il missionario fonda una missione in un villaggio, che da allora resta amico e manda doni.</p>
   <p><b>Insegnare ai villaggi.</b> Un esperto che entra in un villaggio vi resta tre turni a insegnare il suo mestiere. Poi torna, la tensione cala e il villaggio vi ringrazia con oro, pellicce o la mappa di un tesoro dimenticato.</p>
   <p><b>Difesa.</b> Un colono fuori dalle mura si arma con 50 attrezzi e diventa milizia (forza 2). Una colonia senza milizie resiste con forza 1, la palizzata raddoppia la difesa. Colline, foreste e paludi danno +50% a chi difende, le montagne +100%. Una colonia senza difensori sconfitta passa al vincitore.</p>
   <p><b>Suoni.</b> Musica ed effetti si accendono e si spengono separatamente dal Menu.</p>

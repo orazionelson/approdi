@@ -10,6 +10,7 @@ import { sell, buy, recruit } from '../engine/market';
 import { updateVis } from '../engine/state';
 import { cam, centerOn, ensureVisible, flags, pickHex, zoomAt, view } from '../render/camera';
 import { inb } from '../engine/hex';
+import { setCourse } from '../engine/school';
 import { play, audio, setMusic, setSfx, unlockAudio } from '../audio/sound';
 import { settings, setSeaAnim } from '../render/terrain';
 import { ui, selUnit } from './state';
@@ -149,6 +150,7 @@ export function initActions() {
         if (err) toast(err);
         ui.picked = null; refresh(); break;
       }
+      case 'course': { e.stopPropagation(); const u = U(id); if (u && colM) { const err = setCourse(colM, u, el.dataset.s as SkillKey); if (err) toast(err); else play('select'); } refresh(); break; }
       case 'good': { e.stopPropagation(); const u = U(id); if (u) setJobGood(u, el.dataset.g as Good); refresh(); break; }
       case 'leave': { const u = ui.picked ? U(ui.picked) : undefined; if (u) { const err = leaveColony(u); if (err) toast(err); } ui.picked = null; refresh(); break; }
       case 'boardp': { const u = ui.picked ? U(ui.picked) : undefined, s = colM ? shipAt(colM.c, colM.r) : undefined; if (u && s) { const err = boardShip(u, s); if (err) toast(err); } ui.picked = null; refresh(); break; }

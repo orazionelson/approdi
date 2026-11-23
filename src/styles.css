@@ -136,3 +136,10 @@ table.store td:first-child{text-align:left;font-family:var(--f-body);font-size:1
   .dlg{padding:14px 12px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.bhead{display:flex;gap:10px;align-items:center}
+.bimg{width:64px;height:48px;flex:none;object-fit:contain;border-radius:6px;background:var(--panel)}
+.bimg.ph{display:inline-flex;color:var(--muted)}
+.bimg.ph svg{width:100%;height:100%}
+.buildrow{gap:12px}
+.course{display:flex;flex-direction:column;gap:3px;font-size:12px;border-top:1px dashed var(--line);padding-top:4px}

@@ -1,7 +1,7 @@
 // Esplorazione e missioni: esperti che insegnano nei villaggi, tesori dimenticati.
 import { W, H, TERR, SKILL, GN } from './data';
 import { nbrs, dist, inb, idx, type Pt } from './hex';
-import { S, T, colonyAt, villageAt, log, unitName, revealRadius, type Unit, type Village } from './state';
+import { S, T, colonyAt, villageAt, log, unitName, revealRadius, killUnit, type Unit, type Village } from './state';
 import { emit } from './events';
 
 export const TEACH_TURNS = 3;
@@ -10,7 +10,14 @@ const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1)
 /** Esploratori e unità a cavallo trattano meglio con i villaggi e trovano di più nelle rovine. */
 export const isScout = (u: Unit) => u.skill === 'esploratore' || !!u.mounted;
 /** Può insegnare chi ha un mestiere da insegnare (non l'esploratore). */
-export const canTeach = (u: Unit, v: Village) => u.own === 'p' && u.type === 'colono' && !!u.skill && u.skill !== 'esploratore' && !u.armed && !v.taught;
+export const canTeach = (u: Unit, v: Village) => u.own === 'p' && u.type === 'colono' && !!u.skill && !['esploratore', 'veterano', 'missionario'].includes(u.skill) && !u.armed && !v.taught;
+/** Un missionario fonda una missione in un villaggio che non ne ha ancora una. */
+export const canFoundMission = (u: Unit, v: Village) => u.own === 'p' && u.skill === 'missionario' && !u.armed && !v.mission;
+export function foundMission(u: Unit, v: Village) {
+  v.mission = 1; v.visited = 1; v.ten.p = Math.max(0, v.ten.p - 30);
+  log('Il missionario fonda una missione al villaggio di ' + v.name + ': da ora i rapporti resteranno distesi.', v.c, v.r);
+  killUnit(u);
+}
 
 /** Nasconde un tesoro su una casella di terra libera, a distanza media dal punto di partenza. */
 export function placeTreasure(c: number, r: number, value: number): Pt | null {

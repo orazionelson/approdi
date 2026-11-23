@@ -9,6 +9,7 @@ import { advance } from './movement';
 import { rivalsTurn, seedRivals } from './ai';
 import { nativesTurn } from './natives';
 import { finishMissions } from './missions';
+import { studyTurn } from './school';
 import { recoverMarket } from './market';
 import { emit } from './events';
 
@@ -45,6 +46,7 @@ function produce() {
       if (ws.length > 1) { const v = ws.find(w => !w.skill) || ws[ws.length - 1]; killUnit(v); L(col.name + ': la carestia uccide un colono (' + unitName(v).toLowerCase() + ').'); }
       else L(col.name + ': il cibo è finito. Sposta il colono su un terreno che dia cibo.');
     } else if (r.net.cibo < 0 && col.store.cibo + r.net.cibo * 2 < 0) L(col.name + ': le scorte di cibo finiranno tra pochi turni.');
+    studyTurn(col, u => { u.job = bestJob(col, u); if (!u.job) u.inColony = 0; });
     // scuderia: i cavalli si moltiplicano usando il cibo in avanzo
     if (col.b.scuderia && (col.store.cavalli || 0) >= 2 && r.net.cibo > 0) {
       const born = Math.min(r.net.cibo, 2 + Math.floor((col.store.cavalli || 0) / 20));

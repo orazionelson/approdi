@@ -34,8 +34,8 @@ export const RES: Record<ResKey, { n: string; g: Good; a: number; col: string }>
   cotone: { n: 'Cotone selvatico', g: 'fibra', a: 3, col: '#ffffff' },
 };
 
-export type BuildingKey = 'falegnameria' | 'fucina' | 'tessitoria' | 'consiglio' | 'palizzata' | 'magazzino' | 'molo' | 'scuderia' | 'officine';
-export interface BuildingDef { n: string; in?: Good; out?: Good; work?: boolean; start?: boolean; cost?: GoodMap; d: string }
+export type BuildingKey = 'falegnameria' | 'fucina' | 'tessitoria' | 'consiglio' | 'palizzata' | 'magazzino' | 'molo' | 'scuderia' | 'officine' | 'scuola' | 'collegio' | 'accademia';
+export interface BuildingDef { n: string; in?: Good; out?: Good; work?: boolean; start?: boolean; cost?: GoodMap; d: string; requires?: BuildingKey }
 export const BLD: Record<BuildingKey, BuildingDef> = {
   falegnameria: { n: 'Falegnameria', in: 'legno', out: 'assi', work: true, start: true, d: 'Legname → Assi' },
   fucina: { n: 'Fucina', in: 'minerale', out: 'attrezzi', work: true, start: true, d: 'Minerale → Attrezzi' },
@@ -46,10 +46,13 @@ export const BLD: Record<BuildingKey, BuildingDef> = {
   molo: { n: 'Molo', cost: { assi: 40 }, d: 'Permette di pescare: senza molo i tratti di mare non si lavorano' },
   scuderia: { n: 'Scuderia', cost: { assi: 40 }, d: 'Con almeno 2 cavalli in stalla, i cavalli si moltiplicano usando il cibo in avanzo' },
   officine: { n: 'Officine', cost: { assi: 80, attrezzi: 40 }, d: '+50% su falegnameria, fucina e tessitoria' },
+  scuola: { n: 'Scuola', work: true, cost: { assi: 60 }, d: 'Un colono senza mestiere studia 4 turni e diventa esperto in un mestiere di base' },
+  collegio: { n: 'Collegio', cost: { assi: 100, attrezzi: 40 }, requires: 'scuola', d: 'Un esperto studia 6 turni e diventa veterano o esploratore' },
+  accademia: { n: 'Accademia', cost: { assi: 150, attrezzi: 60, tessuti: 40 }, requires: 'collegio', d: 'Un esperto studia 8 turni e diventa oratore o missionario' },
 };
 export const BUILDING_KEYS = Object.keys(BLD) as BuildingKey[];
 
-export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore' | 'esploratore';
+export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore' | 'esploratore' | 'veterano' | 'missionario';
 export interface SkillDef { n: string; g?: Good; b?: BuildingKey; land?: boolean; water?: boolean; col: string }
 export const SKILL: Record<SkillKey, SkillDef> = {
   agricoltore: { n: 'Agricoltore', g: 'cibo', land: true, col: '#d9a92c' },
@@ -62,6 +65,8 @@ export const SKILL: Record<SkillKey, SkillDef> = {
   tessitore: { n: 'Tessitore', b: 'tessitoria', col: '#a8456b' },
   oratore: { n: 'Oratore', b: 'consiglio', col: '#1f7368' },
   esploratore: { n: 'Esploratore', col: '#6b7f3a' },
+  veterano: { n: 'Veterano', col: '#2d3f5c' },
+  missionario: { n: 'Missionario', col: '#5b4a3a' },
 };
 /** Cavalli che servono per montare in sella, e che tornano nella stalla quando si smonta. */
 export const HORSES_PER_RIDER = 25;

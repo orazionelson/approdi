@@ -7,6 +7,7 @@ import {
   type Colony, type Unit, type Job, type Tile,
 } from './state';
 import { emit } from './events';
+import { enroll, coursesFor, schoolLevel } from './school';
 
 export const FISHN = ['', 'povere', '', 'pescose'];
 export function baseYield(t: Tile, g: Good) {
@@ -169,7 +170,7 @@ export function canAfford(col: Colony, cost: GoodMap | undefined) {
 }
 export function build(col: Colony, key: BuildingKey): boolean {
   const B = BLD[key];
-  if (col.b[key] || !canAfford(col, B.cost)) return false;
+  if (col.b[key] || !canAfford(col, B.cost) || (B.requires && !col.b[B.requires])) return false;
   for (const g in B.cost) col.store[g as Good] -= B.cost[g as Good]!;
   col.b[key] = 1;
   if (col.own === 'p') log(col.name + ': costruito ' + B.n.toLowerCase() + '.', col.c, col.r);
@@ -178,6 +179,7 @@ export function build(col: Colony, key: BuildingKey): boolean {
 
 /** Sposta un colono su un terreno o un edificio; chi occupa il posto prende il suo vecchio lavoro. */
 export function assignJob(col: Colony, u: Unit, job: { k: 't'; c: number; r: number } | { k: 'b'; b: BuildingKey }): string | null {
+  if (job.k === 'b' && job.b === 'scuola' && !coursesFor(col, u).length) return u.skill ? (schoolLevel(col) < 2 ? 'Per un nuovo mestiere a un esperto serve il Collegio.' : 'Non ci sono altri corsi per questo colono.') : 'Nessun corso disponibile.';
   if (job.k === 't') {
     const t = T(job.c, job.r);
     if (t.owner !== col.id) return 'Questo terreno non appartiene alla colonia.';
@@ -197,6 +199,10 @@ export function assignJob(col: Colony, u: Unit, job: { k: 't'; c: number; r: num
     if (u.mounted) { u.mounted = 0; col.store.cavalli = (col.store.cavalli || 0) + HORSES_PER_RIDER; }
     u.inColony = col.id; u.aboard = 0; u.c = col.c; u.r = col.r; u.path = null; u.task = null;
   }
+  if (job.k === 'b' && job.b === 'scuola') {
+    const err = enroll(col, u);
+    if (err) return err;
+  } else u.course = null;
   u.job = job.k === 't' ? { k: 't', c: job.c, r: job.r, g: bestGoodFor(u, col, job.c, job.r) } : { k: 'b', b: job.b };
   return null;
 }

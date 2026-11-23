@@ -26,6 +26,8 @@ export function yieldsText(t: Tile) {
 }
 export function skillDesc(k: string) {
   const sk = SKILL[k as keyof typeof SKILL];
+  if (k === 'veterano') return 'Combatte meglio: armato ha forza 3, a cavallo 4';
+  if (k === 'missionario') return 'Entrando in un villaggio vi fonda una missione: rapporti distesi e doni periodici';
   if (k === 'esploratore') return 'Una casella in più a turno, vista più ampia; doni migliori dai villaggi e più fortuna nelle rovine';
   if (sk.g) return 'Produce il doppio di ' + GN[sk.g].toLowerCase() + (sk.water ? ' in mare' : sk.land ? ' a terra' : '');
   return 'Lavora il doppio in ' + BLD[sk.b!].n.toLowerCase();

@@ -21,12 +21,14 @@ export interface Unit {
   mounted?: number;
   /** esperto che insegna in un villaggio: fuori dalla mappa fino al turno indicato */
   mission?: { v: string; until: number } | null;
+  /** studente: mestiere che sta imparando e turni che mancano */
+  course?: { to: SkillKey; left: number } | null;
 }
 export interface Colony {
   id: number; own: Owner; orig: Owner; name: string; c: number; r: number;
   store: Record<Good, number>; b: Partial<Record<BuildingKey, 1>>; founded: number; full?: GoodMap;
 }
-export interface Village { c: number; r: number; name: string; visited: number; skill: SkillKey; ten: Record<Company, number>; raider: number; taught?: number }
+export interface Village { c: number; r: number; name: string; visited: number; skill: SkillKey; ten: Record<Company, number>; raider: number; taught?: number; mission?: number }
 export interface Faction { gold: number; auto: number; rel: number; war: number }
 export interface LogEntry { t: number; m: string; c?: number; r?: number }
 export interface GameState {
