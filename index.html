@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Approdi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans+SC:wght@500;800&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=IBM+Plex+Mono:wght@500&display=swap">
+</head>
+<body>
+<canvas id="terrain" aria-hidden="true"></canvas>
+<canvas id="map" aria-label="Mappa di gioco"></canvas>
+
+<div id="top">
+  <div class="bar"><span class="brand">Approdi</span></div>
+  <div class="bar" id="stats"></div>
+  <div class="spacer"></div>
+  <div class="bar" style="gap:6px;padding:4px 6px">
+    <button class="btn hide-s" id="bNext" title="Unità successiva">Prossima <kbd>N</kbd></button>
+    <button class="btn primary" id="bEnd">Fine turno <kbd class="hide-s">Invio</kbd></button>
+    <button class="btn" id="bDip">Diplomazia</button>
+    <div class="menuwrap">
+      <button class="btn" id="bMenu" aria-haspopup="true" aria-expanded="false">Menu</button>
+      <div id="menu" hidden>
+        <button id="mHelp">Come si gioca</button>
+        <button id="mSave">Salva partita</button>
+        <button id="mLoad">Carica ultimo salvataggio</button>
+        <button id="mNew">Nuova partita…</button>
+      </div>
+    </div>
+  </div>
+</div>
+<aside id="panel"></aside>
+<div id="log" aria-live="polite"></div>
+<div id="toast" hidden></div>
+<div id="modal" class="modal" hidden></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

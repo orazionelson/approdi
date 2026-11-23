@@ -1,0 +1,166 @@
+// Finestre: colonia, Emporio, diplomazia, attacco, aiuto, fine partita.
+import { GOAL, GROW, HOLDS, GOODS, GN, TERR, BLD, SKILL, SKILL_KEYS, BASEP, FACT, RIVALS, BUILDING_KEYS, mood } from '../engine/data';
+import { inb, ndir } from '../engine/hex';
+import { S, T, U, C, villageAt, mapUnitsAt, shipAt, passengers, holdsUsed, roomFor, unitName, colWorkers, effTax, sellP, buyP, colonistPrice, expertPrice, type Unit, type Colony } from '../engine/state';
+import { calcColony, centerOut, capOf, workerTileOut, goodsOfTile, bldWorkers, canAfford, tname } from '../engine/colony';
+import { foreignAt, ownerOf, odds, defenseOf, isArmedU, relLabel, PEACE_COST } from '../engine/combat';
+import { ui } from './state';
+import { $, esc, sw, yieldsText, dotColor } from './hud';
+
+export function openModal(kind: NonNullable<typeof ui.modal>, arg: number | string | null = null) {
+  ui.modal = kind; ui.modalArg = arg; ui.picked = null;
+  $('modal').hidden = false; renderModal();
+}
+export function closeModal() { ui.modal = null; ui.picked = null; $('modal').hidden = true; $('modal').innerHTML = ''; }
+
+export function renderModal() {
+  const m = $('modal'); let h = '';
+  switch (ui.modal) {
+    case 'colony': { const col = C(ui.modalArg as number); if (col && col.own === 'p') h = colonyHTML(col); else { closeModal(); return; } break; }
+    case 'market': { const s = U(ui.modalArg as number); if (s) h = marketHTML(s); break; }
+    case 'help': case 'intro': h = helpHTML(ui.modal === 'intro'); break;
+    case 'diplo': h = diploHTML(); break;
+    case 'attack': h = attackHTML(); break;
+    case 'new': h = `<div class="dlg narrow"><h1>Nuova partita</h1><p>La partita in corso verrà sostituita. Il salvataggio automatico verrà sovrascritto al primo fine turno.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Annulla</button><button class="btn primary" data-act="donew">Inizia da capo</button></div></div>`; break;
+    case 'win': h = `<div class="dlg narrow"><h1>Carta d’Autonomia</h1><p>Al turno ${S.turn} le vostre colonie hanno raccolto ${S.auto} punti di autonomia. La Compagnia delle Rotte riconosce il vostro governo: le terre sono vostre.</p><p class="meta">Coloni: ${S.units.filter(u => u.type === 'colono' && u.own === 'p').length} · Colonie: ${S.colonies.filter(o => o.own === 'p').length} · Oro: ${S.gold}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Continua a giocare</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break;
+    case 'lose': { const by = ui.modalArg as keyof typeof FACT | ''; h = `<div class="dlg narrow"><h1>${by ? 'Carta a ' + FACT[by].n : 'Fine della spedizione'}</h1><p>${by ? FACT[by].n + ' ha raccolto ' + GOAL + ' punti di autonomia prima di voi e ottiene la Carta. La partita è persa.' : 'Non vi restano né coloni né colonie. La partita è persa.'}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Guarda la mappa</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break; }
+  }
+  m.innerHTML = h;
+}
+
+function chip(u: Unit) {
+  const pk = ui.picked === u.id;
+  return `<button class="chip ${pk ? 'picked' : ''}" data-act="pick" data-id="${u.id}"><span class="dot" style="border-color:${pk ? '' : dotColor(u.skill)}"></span>${esc(unitName(u))}</button>`;
+}
+function colonyHTML(col: Colony) {
+  const r = calcColony(col), ws = colWorkers(col), outside = mapUnitsAt(col.c, col.r).filter(u => u.type === 'colono' && u.own === 'p' && !u.task), ship = shipAt(col.c, col.r), cap = capOf(col);
+  const pu = ui.picked ? U(ui.picked) : undefined;
+  let h = `<div class="dlg"><header><h1>${esc(col.name)}</h1><span class="meta">${r.pop} coloni · consumano ${r.eat} cibo a turno · +${r.auto} autonomia · difesa ${defenseOf({ k: 'col', col }).str}</span><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>`;
+  if (pu) h += `<div class="pickbar"><span>Hai scelto <b>${esc(unitName(pu))}</b>. Tocca un terreno o un edificio per assegnarlo.</span><span class="spacer"></span>
+    ${pu.inColony && ws.length > 1 ? '<button class="btn small" data-act="leave">Esci dalle mura</button>' : ''}${ship && holdsUsed(ship) < HOLDS && (!pu.inColony || ws.length > 1) ? '<button class="btn small" data-act="boardp">Imbarca sulla nave</button>' : ''}<button class="btn small" data-act="unpick">Annulla</button></div>`;
+  else h += `<p class="meta" style="margin:4px 0 10px">Tocca un colono per sceglierlo, poi il terreno o l’edificio dove deve lavorare.</p>`;
+  h += `<div class="cols"><div style="min-width:0"><div class="label">Territorio</div><div class="ring">`;
+  const card = (i: number) => {
+    if (i < 0) {
+      const o = centerOut(col), t = T(col.c, col.r);
+      return `<div class="tcard center"><span class="tstripe" style="background:${TERR[t.t].col}"></span><span class="tn">${TERR[t.t].n}</span><span class="ty">Centro della colonia</span><span class="out">${Object.entries(o).map(([g, a]) => '+' + a + ' ' + GN[g as keyof typeof GN]).join('<br>')}</span></div>`;
+    }
+    const [a, b] = ndir(col.c, col.r, i);
+    if (!inb(a, b)) return '<div class="tcard off"></div>';
+    const t = T(a, b), mine = t.owner === col.id, own = mine && (!TERR[t.t].water || !!col.b.molo);
+    const w = ws.find(u => u.job && u.job.k === 't' && u.job.c === a && u.job.r === b);
+    let x = `<div class="tcard ${own ? '' : 'off'} ${own && pu ? 'target' : ''}" ${own ? `data-act="tile" data-c="${a}" data-r="${b}" tabindex="0"` : ''}><span class="tstripe" style="background:${TERR[t.t].col}"></span><span class="tn">${tname(t)}${t.res ? ' ◆' : ''}</span><span class="ty">${own ? yieldsText(t) : mine ? yieldsText(t) + ' · serve un molo' : villageAt(a, b) ? 'Villaggio' : 'Fuori dal territorio'}</span>`;
+    if (w && w.job && w.job.k === 't') {
+      const g = w.job.g, out = workerTileOut(w, col, a, b, g);
+      x += chip(w) + `<span class="out">+${out} ${GN[g]}</span>`;
+      const gs = goodsOfTile(t);
+      if (gs.length > 1) x += `<span class="goods">${gs.map(q => `<button class="gbtn ${q === g ? 'on' : ''}" data-act="good" data-id="${w.id}" data-g="${q}">${GN[q]}</button>`).join('')}</span>`;
+    }
+    return x + '</div>';
+  };
+  h += `<div class="rrow">${card(4)}${card(5)}</div><div class="rrow">${card(3)}${card(-1)}${card(0)}</div><div class="rrow">${card(2)}${card(1)}</div></div>`;
+  h += `<div class="label">Edifici</div><div class="blds">`;
+  for (const key of BUILDING_KEYS) {
+    const B = BLD[key]; if (!col.b[key] || !B.work) continue;
+    const bw = bldWorkers(col, key);
+    h += `<div class="bcard ${pu ? 'target' : ''}" data-act="bld" data-b="${key}" tabindex="0"><span class="bn">${B.n}</span><span class="meta" style="font-size:12px">${B.d}</span><span class="slots">${bw.map(chip).join('')}${'<span class="slot">libero</span>'.repeat(Math.max(0, 3 - bw.length))}</span>`;
+    if (key === 'consiglio') h += `<span>+${r.bout.consiglio || 1} autonomia</span>`;
+    else if (bw.length) h += `<span>Produce ${r.bout[key] || 0} ${GN[B.out!].toLowerCase()}${r.short[key] ? ` <span class="neg">· manca ${GN[B.in!].toLowerCase()}</span>` : ''}</span>`;
+    h += '</div>';
+  }
+  h += '</div>';
+  const todo = BUILDING_KEYS.filter(k => BLD[k].cost && !col.b[k]);
+  if (todo.length) {
+    h += `<div class="label">Costruzioni</div><div class="buildlist">`;
+    for (const k of todo) {
+      const B = BLD[k], ok = canAfford(col, B.cost);
+      h += `<div class="buildrow"><div><b>${B.n}</b><small>${B.d}</small><small>Costo: ${Object.entries(B.cost!).map(([g, a]) => `<span class="${(col.store[g as keyof typeof GN] || 0) >= a! ? '' : 'neg'}">${a} ${GN[g as keyof typeof GN].toLowerCase()} (${col.store[g as keyof typeof GN] || 0})</span>`).join(', ')}</small></div><button class="btn small ${ok ? 'primary' : ''}" data-act="build" data-b="${k}" ${ok ? '' : 'disabled'}>Costruisci</button></div>`;
+    }
+    h += '</div>';
+  }
+  h += `</div><div style="min-width:0"><div class="label">Magazzino · capienza ${cap}</div><div class="tablewrap"><table class="store"><thead><tr><th>Merce</th><th>Scorta</th><th>Per turno</th>${ship ? '<th>In nave</th><th></th>' : ''}</tr></thead><tbody>`;
+  for (const g of GOODS) {
+    const n = r.net[g];
+    h += `<tr><td>${sw(g)}${GN[g]}</td><td>${col.store[g]}${g === 'cibo' ? ' / ' + GROW : ''}</td><td class="${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n}</td>`;
+    if (ship) { const shq = ship.cargo?.[g] || 0; h += `<td>${shq}</td><td><button class="btn small" data-act="load" data-g="${g}" ${col.store[g] > 0 && roomFor(ship, g) > 0 ? '' : 'disabled'} title="Carica fino a 100">Carica</button> <button class="btn small" data-act="unload" data-g="${g}" ${shq ? '' : 'disabled'} title="Scarica fino a 100">Scarica</button></td>`; }
+    h += '</tr>';
+  }
+  h += '</tbody></table></div>';
+  if (r.net.cibo > 0) h += `<p class="meta">Nuovo colono tra ${Math.ceil((GROW - col.store.cibo) / r.net.cibo)} turni.</p>`;
+  else if (r.net.cibo < 0) h += `<p class="neg">Le scorte di cibo calano: sposta un colono su un terreno che dia cibo.</p>`;
+  if (ship) h += `<p class="meta">${esc(unitName(ship))} in porto · stive ${holdsUsed(ship)}/${HOLDS}. Ogni stiva tiene 100 merci o un passeggero.</p>`;
+  if (ship && passengers(ship).length) h += `<div class="label">A bordo</div><div style="display:flex;gap:6px;flex-wrap:wrap">${passengers(ship).map(chip).join('')}</div>`;
+  if (outside.length) h += `<div class="label">Fuori dalle mura</div><div style="display:flex;gap:6px;flex-wrap:wrap">${outside.map(chip).join('')}</div>`;
+  h += '</div></div></div>';
+  return h;
+}
+function marketHTML(ship: Unit) {
+  const tax = effTax(), full = holdsUsed(ship) >= HOLDS;
+  let h = `<div class="dlg"><header><h1>Emporio della Compagnia</h1><span class="meta">Oro ${S.gold} · decima sulle vendite ${tax}% · stive ${holdsUsed(ship)}/${HOLDS}</span><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
+  <p class="meta">Prezzi per 100 unità. Ogni vendita abbassa il prezzo di quella merce; i prezzi risalgono piano a ogni turno.</p>
+  <div class="cols"><div style="min-width:0"><div class="tablewrap"><table class="store"><thead><tr><th>Merce</th><th>In nave</th><th>Vendi a</th><th>Compra a</th><th></th></tr></thead><tbody>`;
+  for (const g of GOODS) {
+    const a = ship.cargo?.[g] || 0, trend = S.market[g] < BASEP[g] * .92 ? ' ↓' : S.market[g] > BASEP[g] * 1.08 ? ' ↑' : '';
+    h += `<tr><td>${sw(g)}${GN[g]}</td><td>${a}</td><td>${sellP(g)}${trend}</td><td>${buyP(g)}</td><td><button class="btn small" data-act="sell" data-g="${g}" ${a ? '' : 'disabled'}>Vendi</button> <button class="btn small" data-act="buy" data-g="${g}" ${S.gold >= buyP(g) / 10 && roomFor(ship, g) > 0 ? '' : 'disabled'}>Compra 100</button></td></tr>`;
+  }
+  h += `</tbody></table></div></div><div style="min-width:0"><div class="label">Recluta coloni</div><div class="buildlist">`;
+  h += `<div class="buildrow"><div><b>Colono</b><small>Lavora qualsiasi terreno o edificio</small></div><button class="btn small primary" data-act="recruit" data-s="" ${S.gold >= colonistPrice() && !full ? '' : 'disabled'}>${colonistPrice()} oro</button></div>`;
+  for (const k of SKILL_KEYS) {
+    const sk = SKILL[k];
+    h += `<div class="buildrow"><div><b>${sk.n} esperto</b><small>${sk.g ? 'Doppio ' + GN[sk.g].toLowerCase() + (sk.water ? ' in mare' : sk.land ? ' a terra' : '') : 'Doppio in ' + BLD[sk.b!].n.toLowerCase()}</small></div><button class="btn small" data-act="recruit" data-s="${k}" ${S.gold >= expertPrice() && !full ? '' : 'disabled'}>${expertPrice()} oro</button></div>`;
+  }
+  h += `</div>${full ? '<p class="neg">Stive piene: libera spazio per imbarcare altri coloni.</p>' : ''}<p class="meta">Ogni recluta alza il prezzo delle successive di 40 oro.</p></div></div></div>`;
+  return h;
+}
+function helpHTML(intro: boolean) {
+  return `<div class="dlg narrow"><h1>${intro ? 'Approdi' : 'Come si gioca'}</h1>
+  ${intro ? '<p>La Compagnia delle Rotte vi ha portati ai margini di un arcipelago sconosciuto. Fondate colonie, fatele crescere e commerciate, finché le colonie potranno governarsi da sole. Altre due compagnie hanno lo stesso obiettivo.</p>' : ''}
+  <p><b>Obiettivo.</b> Raccogliete ${GOAL} punti di <b>autonomia</b>. Li produce la Sala del Consiglio di ogni colonia (50 assi per costruirla). Ogni 100 punti la decima della Compagnia cala del 5%.</p>
+  <p><b>Muovere.</b> Tocca un’unità, poi la casella di destinazione: la rotta viene calcolata da sola, anche su più turni. I numeri gialli indicano in che turno si arriva. Un colono sale su una nave toccandola dalla costa e sbarca toccando la terra vicina.</p>
+  <p><b>Colonie.</b> Un colono a terra apre un cantiere, ad almeno 3 caselle da un’altra colonia: lavora per un turno e al turno dopo la colonia è pronta. Ogni colono mangia 2 cibo e lavora un terreno vicino o un edificio. Per pescare nei tratti di mare serve un molo. Con ${GROW} cibo in scorta nasce un nuovo colono. Gli esperti producono il doppio nel loro mestiere.</p>
+  <p><b>Merci.</b> Legname, minerale e fibra diventano assi, attrezzi e tessuti nelle botteghe. Le assi servono a costruire; tessuti e attrezzi rendono di più all’Emporio. Il magazzino tiene 100 unità per merce: l’eccesso si perde.</p>
+  <p><b>Esplorare.</b> I villaggi del Popolo delle Maree insegnano mestieri e fanno doni. Le rovine possono nascondere oro, naufraghi o mappe.</p>
+  <p><b>Rivali.</b> Casa Velmar e la Lega di Ostro colonizzano le stesse terre e puntano alla stessa Carta: se ci arrivano prima, perdete. Fondare colonie vicino alle loro peggiora i rapporti, fino alla guerra. Dal pannello Diplomazia potete dichiarare guerra o comprare la pace.</p>
+  <p><b>Nativi.</b> Ogni colonia vicina a un villaggio ne aumenta la tensione. Oltre la soglia «Irritati» i guerrieri razziano merci o incendiano edifici. I doni (100 oro, dal pannello Diplomazia) calmano gli animi.</p>
+  <p><b>Difesa.</b> Un colono fuori dalle mura si arma con 50 attrezzi e diventa milizia (forza 2). Una colonia senza milizie resiste con forza 1, la palizzata raddoppia la difesa. Colline, foreste e paludi danno +50% a chi difende, le montagne +100%. Una colonia senza difensori sconfitta passa al vincitore.</p>
+  <p class="meta">Tasti: N prossima unità · F fonda · S riposa · D diplomazia · Invio fine turno · Esc chiudi. La partita si salva da sola a ogni turno, solo in questo browser.</p>
+  <div style="display:flex;justify-content:flex-end"><button class="btn primary" data-act="close">${intro ? 'Salpa' : 'Chiudi'}</button></div></div>`;
+}
+function attackHTML() {
+  const p = ui.pending, u = p ? U(p.uid) : undefined, f = p ? foreignAt(p.c, p.r, 'p') : null;
+  if (!u || !f) return `<div class="dlg narrow"><h1>Attacco</h1><p>Il bersaglio non è più lì.</p><div style="display:flex;justify-content:flex-end"><button class="btn" data-act="close">Chiudi</button></div></div>`;
+  const own = ownerOf(f), pct = Math.round(odds(u, f) * 100), d = defenseOf(f);
+  let what: string;
+  if (f.k === 'col') what = `la colonia di <b>${esc(f.col.name)}</b>` + (d.def ? `, difesa da una milizia${f.col.b.palizzata ? ' dietro la palizzata' : ''}` : `, senza milizie: se vincete la conquistate`);
+  else if (f.k === 'vil') what = `il villaggio di <b>${esc(f.v.name)}</b>`;
+  else what = `<b>${esc(unitName(d.def!))}</b>` + (isArmedU(d.def!) ? '' : ': se vincete lo catturate');
+  let warn = '';
+  if (own !== 'n' && own !== 'p' && !S.fac[own].war) warn += `<p class="warn">Siete in pace con ${FACT[own].n}: attaccando dichiarate guerra.</p>`;
+  if (f.k === 'vil') warn += `<p class="warn">Distruggere un villaggio frutta oro, ma fa infuriare tutti gli altri villaggi.</p>`;
+  return `<div class="dlg narrow"><h1>Attacco</h1><p>${esc(unitName(u))} (forza 2) contro ${what} (difesa ${d.str}).</p>
+  <div class="goalbar" style="height:10px"><i style="width:${pct}%"></i></div><p>Probabilità di vittoria: <b>${pct}%</b>. Se perde, la milizia perde le armi.</p>${warn}
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Annulla</button><button class="btn primary" data-act="doattack">Attacca</button></div></div>`;
+}
+function diploHTML() {
+  let h = `<div class="dlg"><header><h1>Diplomazia</h1><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
+  <div class="cols"><div style="min-width:0"><div class="label">Corsa alla Carta d’Autonomia</div><div class="buildlist">`;
+  h += `<div class="buildrow"><div style="flex:1"><b style="color:var(--accent)">${FACT.p.n}</b><small>${S.colonies.filter(o => o.own === 'p').length} colonie · autonomia ${S.auto} / ${GOAL}</small><div class="goalbar"><i style="width:${Math.min(100, S.auto / GOAL * 100)}%"></i></div></div></div>`;
+  for (const f of RIVALS) {
+    const F = S.fac[f], cols = S.colonies.filter(o => o.own === f), known = S.colonies.some(o => o.orig === f && T(o.c, o.r).seen);
+    h += `<div class="buildrow"><div style="flex:1"><b style="color:${FACT[f].col}">${FACT[f].n}</b><small>${known ? cols.length + (cols.length === 1 ? ' colonia' : ' colonie') : 'Colonie non ancora avvistate'} · autonomia ${Math.floor(F.auto)} / ${GOAL}</small>
+      <div class="goalbar"><i style="width:${Math.min(100, F.auto / GOAL * 100)}%;background:${FACT[f].col}"></i></div>
+      <small>${F.war ? '<span class="neg">In guerra con voi</span>' : 'In pace'} · rapporti ${relLabel(F.rel)}</small></div>
+      ${F.war ? `<button class="btn small" data-act="peace" data-f="${f}" ${S.gold >= PEACE_COST ? '' : 'disabled'}>Pace per ${PEACE_COST} oro</button>` : `<button class="btn small" data-act="war" data-f="${f}">Dichiara guerra</button>`}</div>`;
+  }
+  h += `</div><p class="meta">I rapporti peggiorano quando le vostre colonie sorgono vicino alle loro. Sotto la soglia «ostili» vi dichiarano guerra e mandano milizie contro le colonie più vicine.</p></div>
+  <div style="min-width:0"><div class="label">Villaggi del Popolo delle Maree</div><div class="buildlist">`;
+  const vs = S.villages.filter(v => T(v.c, v.r).seen);
+  if (!vs.length) h += `<p class="meta">Nessun villaggio avvistato.</p>`;
+  for (const v of vs) {
+    const m = mood(v.ten.p);
+    h += `<div class="buildrow"><div><b>${esc(v.name)}</b><small>${v.visited ? `<span class="${m[2]}">${m[1]}</span> · tensione ${Math.round(v.ten.p)}` : 'Mai visitato: l’umore è sconosciuto'}</small></div>
+    ${v.visited ? `<button class="btn small" data-act="gift" data-v="${esc(v.name)}" ${S.gold >= 100 && v.ten.p > 0 ? '' : 'disabled'}>Doni (100 oro)</button>` : ''}</div>`;
+  }
+  h += `</div><p class="meta">Oltre la soglia «Irritati» i villaggi mandano guerrieri contro la colonia più vicina. Un dono abbassa la tensione di 25.</p></div></div></div>`;
+  return h;
+}

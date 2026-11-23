@@ -1,0 +1,82 @@
+// Costanti e tabelle di gioco. Nessuna dipendenza dal browser.
+
+export const W = 46, H = 32;
+export const GOAL = 400, GROW = 120, HOLDS = 4;
+
+export const GOODS = ['cibo', 'legno', 'minerale', 'fibra', 'assi', 'attrezzi', 'tessuti'] as const;
+export type Good = typeof GOODS[number];
+export type GoodMap = Partial<Record<Good, number>>;
+
+export const GN: Record<Good, string> = { cibo: 'Cibo', legno: 'Legname', minerale: 'Minerale', fibra: 'Fibra', assi: 'Assi', attrezzi: 'Attrezzi', tessuti: 'Tessuti' };
+export const GC: Record<Good, string> = { cibo: '#d9a92c', legno: '#8a5a33', minerale: '#7f8a96', fibra: '#d8d0b0', assi: '#c4874a', attrezzi: '#44515c', tessuti: '#a8456b' };
+/** Prezzo base all'Emporio, in oro per 100 unità. */
+export const BASEP: Record<Good, number> = { cibo: 60, legno: 70, minerale: 120, fibra: 140, assi: 240, attrezzi: 300, tessuti: 520 };
+
+export type TerrainKey = 'oceano' | 'mare' | 'prateria' | 'brughiera' | 'foresta' | 'palude' | 'colline' | 'montagna' | 'emporio';
+export interface TerrainDef { n: string; water?: boolean; cost?: number; y: GoodMap; col: string }
+export const TERR: Record<TerrainKey, TerrainDef> = {
+  oceano: { n: 'Mare aperto', water: true, y: { cibo: 1 }, col: '#1d4a66' },
+  mare: { n: 'Acque costiere', water: true, y: { cibo: 2 }, col: '#2c6e8c' },
+  prateria: { n: 'Prateria', cost: 1, y: { cibo: 3, fibra: 2 }, col: '#9db85b' },
+  brughiera: { n: 'Brughiera', cost: 1, y: { cibo: 2, fibra: 1, minerale: 1 }, col: '#bba96c' },
+  foresta: { n: 'Foresta', cost: 2, y: { legno: 3, cibo: 1 }, col: '#5b8843' },
+  palude: { n: 'Palude', cost: 2, y: { cibo: 1, fibra: 2, legno: 1 }, col: '#6c8c72' },
+  colline: { n: 'Colline', cost: 2, y: { minerale: 3, cibo: 1 }, col: '#a8955e' },
+  montagna: { n: 'Montagne', cost: 3, y: { minerale: 4 }, col: '#8b867b' },
+  emporio: { n: 'Emporio della Compagnia', cost: 1, y: {}, col: '#cdb486' },
+};
+
+export type ResKey = 'pesce' | 'selvaggina' | 'vena' | 'cotone';
+export const RES: Record<ResKey, { n: string; g: Good; a: number; col: string }> = {
+  pesce: { n: 'Banco di pesci', g: 'cibo', a: 3, col: '#cfe8f2' },
+  selvaggina: { n: 'Selvaggina', g: 'cibo', a: 2, col: '#d9a92c' },
+  vena: { n: 'Vena ricca', g: 'minerale', a: 3, col: '#e9d27a' },
+  cotone: { n: 'Cotone selvatico', g: 'fibra', a: 3, col: '#ffffff' },
+};
+
+export type BuildingKey = 'falegnameria' | 'fucina' | 'tessitoria' | 'consiglio' | 'palizzata' | 'magazzino' | 'molo' | 'officine';
+export interface BuildingDef { n: string; in?: Good; out?: Good; work?: boolean; start?: boolean; cost?: GoodMap; d: string }
+export const BLD: Record<BuildingKey, BuildingDef> = {
+  falegnameria: { n: 'Falegnameria', in: 'legno', out: 'assi', work: true, start: true, d: 'Legname → Assi' },
+  fucina: { n: 'Fucina', in: 'minerale', out: 'attrezzi', work: true, start: true, d: 'Minerale → Attrezzi' },
+  tessitoria: { n: 'Tessitoria', in: 'fibra', out: 'tessuti', work: true, start: true, d: 'Fibra → Tessuti' },
+  consiglio: { n: 'Sala del Consiglio', work: true, cost: { assi: 50 }, d: 'Produce Autonomia: 1 fissa + 2 per lavoratore' },
+  palizzata: { n: 'Palizzata', cost: { assi: 60 }, d: 'Raddoppia la difesa della colonia' },
+  magazzino: { n: 'Magazzino', cost: { assi: 60 }, d: 'Capienza delle merci da 100 a 200' },
+  molo: { n: 'Molo', cost: { assi: 40 }, d: 'Permette di pescare: senza molo i tratti di mare non si lavorano' },
+  officine: { n: 'Officine', cost: { assi: 80, attrezzi: 40 }, d: '+50% su falegnameria, fucina e tessitoria' },
+};
+export const BUILDING_KEYS = Object.keys(BLD) as BuildingKey[];
+
+export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore';
+export interface SkillDef { n: string; g?: Good; b?: BuildingKey; land?: boolean; water?: boolean; col: string }
+export const SKILL: Record<SkillKey, SkillDef> = {
+  agricoltore: { n: 'Agricoltore', g: 'cibo', land: true, col: '#d9a92c' },
+  pescatore: { n: 'Pescatore', g: 'cibo', water: true, col: '#3b8fb3' },
+  boscaiolo: { n: 'Boscaiolo', g: 'legno', col: '#8a5a33' },
+  minatore: { n: 'Minatore', g: 'minerale', col: '#6f7b87' },
+  raccoglitore: { n: 'Raccoglitore', g: 'fibra', col: '#b9ae84' },
+  falegname: { n: 'Falegname', b: 'falegnameria', col: '#c4874a' },
+  fabbro: { n: 'Fabbro', b: 'fucina', col: '#3b4650' },
+  tessitore: { n: 'Tessitore', b: 'tessitoria', col: '#a8456b' },
+  oratore: { n: 'Oratore', b: 'consiglio', col: '#1f7368' },
+};
+export const SKILL_KEYS = Object.keys(SKILL) as SkillKey[];
+
+export const COLONY_NAMES = ['Primo Approdo', 'Porto Ventoso', 'Cala Grigia', 'Lunafonda', 'Capo Mirto', 'Valsorgente', 'Rocca Salsa', 'Brezzamarina', 'Sette Pini', 'Punta Ambra', 'Riva Lenta', 'Fondoscuro', 'Altopiano', 'Ultima Luce'];
+export const VILLAGE_NAMES = ['Aru', 'Tesse', 'Moharen', 'Ilu', 'Kavet', 'Nunsa', 'Orrè', 'Saluan', 'Teyo', 'Wakami', 'Ebrin', 'Qolo'];
+
+export type Owner = 'p' | 'r1' | 'r2' | 'n';
+export type Rival = 'r1' | 'r2';
+export type Company = 'p' | Rival;
+export const FACT: Record<Owner, { n: string; col: string; names?: string[] }> = {
+  p: { n: 'La vostra Compagnia', col: '#1f7368' },
+  r1: { n: 'Casa Velmar', col: '#b8432f', names: ['Velmar Nuova', 'Forte Corvo', 'San Rimo', 'Torre Alta', 'Velmar Bassa', 'Pietrafitta', 'Corvara'] },
+  r2: { n: 'Lega di Ostro', col: '#6b4fa3', names: ['Ostrabianca', 'Porto Lince', 'Vallombra', 'Capo Sale', 'Ostro Vecchia', 'Gelsomina', 'Lincetta'] },
+  n: { n: 'Popolo delle Maree', col: '#8a5a33' },
+};
+export const RIVALS: Rival[] = ['r1', 'r2'];
+export const COMPANIES: Company[] = ['p', 'r1', 'r2'];
+
+export const MOODS: [number, string, string][] = [[30, 'Sereni', 'pos'], [60, 'Inquieti', ''], [85, 'Irritati', 'warn'], [101, 'Ostili', 'neg']];
+export const mood = (t: number) => MOODS.find(m => t < m[0]) ?? MOODS[3];

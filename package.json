@@ -1,0 +1,19 @@
+{
+  "name": "approdi",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Approdi: gioco di colonizzazione a turni su mappa esagonale",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/artifact.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "8.3.6",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.0"
+  }
+}

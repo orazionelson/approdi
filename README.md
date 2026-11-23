@@ -1,0 +1,40 @@
+# Approdi
+
+Gioco di colonizzazione a turni su mappa esagonale: esplora un arcipelago, fonda colonie, produci e commercia, e ottieni la Carta d'Autonomia prima delle compagnie rivali.
+
+## Comandi
+
+```bash
+npm install
+npm run dev        # server di sviluppo con ricarica automatica
+npm test           # test del motore di gioco (vitest)
+npm run build      # controllo dei tipi, build in un file unico, pagina da pubblicare
+```
+
+La build produce `dist/index.html`, che si apre direttamente dal disco, e `dist/approdi.html`, la stessa pagina senza lo scheletro HTML, per la pubblicazione.
+
+## Struttura
+
+| Cartella | Contenuto |
+|---|---|
+| `src/engine/` | Regole e stato del gioco. Non usa il browser: si testa con Node. |
+| `src/render/` | Terreno in WebGL2, sprite su canvas 2D, camera e animazioni. |
+| `src/ui/` | Pannelli, finestre, comandi da tastiera e tocco. |
+| `tests/` | Test del motore, tra cui partite simulate di 300 turni. |
+| `legacy/` | La prima versione in un unico file HTML, per confronto. |
+
+Il motore comunica con grafica e interfaccia solo tramite eventi (`src/engine/events.ts`): `moved`, `foundingStarted`, `colonyFounded`, `combat`, `gameOver` e altri. La grafica li usa per far partire le animazioni, quindi le regole non dipendono da come vengono disegnate.
+
+### File principali del motore
+
+- `data.ts`: tabelle di terreni, merci, edifici, mestieri, fazioni.
+- `mapgen.ts`: generazione deterministica della mappa a partire da un seme.
+- `colony.ts`: produzione, lavori, edifici, cantieri e fondazione.
+- `movement.ts`: percorsi (A*), movimento, esplorazione.
+- `combat.ts`: difesa, attacchi, conquiste, diplomazia.
+- `ai.ts`, `natives.ts`: compagnie rivali e Popolo delle Maree.
+- `game.ts`: nuova partita, fine turno, salvataggi.
+
+## Salvataggi
+
+La partita si salva nel `localStorage` del browser a ogni fine turno. Si caricano anche i salvataggi delle versioni precedenti (formato 2).
