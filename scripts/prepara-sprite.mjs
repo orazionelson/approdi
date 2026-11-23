@@ -1,14 +1,15 @@
 // Prepara le immagini per il gioco: toglie lo sfondo uniforme (per esempio il bianco dei JPEG di Gemini),
 // ritaglia, scala e posa ogni soggetto sul suo punto di appoggio, come chiede la scheda tecnica degli sprite.
 //
-// Uso: metti le immagini in art/da-preparare/ con il nome dello sprite (es. agricoltore.jpg, veliero.jpeg),
-// poi lancia `npm run sprite`. I PNG pronti finiscono in art/personaggi, art/navi, art/luoghi
-// e art/anteprima.png mostra il risultato su fondo scuro, con il punto di appoggio segnato in rosso.
+// Uso: metti le immagini originali in art/originali/ con il nome dello sprite (es. agricoltore.jpg, veliero.jpeg),
+// poi lancia `npm run sprite`. Gli sprite pronti (WebP con trasparenza) finiscono in art/personaggi, art/navi,
+// art/luoghi, e art/anteprima.png mostra il risultato su fondo scuro, con il punto di appoggio segnato in rosso.
+// Gli originali restano nel progetto: quando lo strumento migliora, basta rilanciarlo per rigenerare tutto.
 import sharp from 'sharp';
-import { readdirSync, mkdirSync, existsSync } from 'node:fs';
+import { readdirSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { join, parse } from 'node:path';
 
-const IN = process.argv[2] || 'art/da-preparare';
+const IN = process.argv[2] || 'art/originali';
 const OUT = process.argv[3] || 'art';
 
 const PEOPLE = ['colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
@@ -99,21 +100,31 @@ function classify(name) {
 }
 
 /** Toglie lo sfondo uniforme collegato ai bordi; restituisce l'immagine RGBA e un avviso se lo sfondo non era uniforme. */
-function removeBackground(px, w, h, wide, fine, dropShadow) {
+function removeBackground(px, w, h, wide, fine, dropShadow, water) {
   const at = (x, y) => (y * w + x) * 4;
   // colore dello sfondo: mediana dei pixel del bordo
   const border = [];
   for (let x = 0; x < w; x += 2) { border.push(at(x, 0), at(x, h - 1)); }
   for (let y = 0; y < h; y += 2) { border.push(at(0, y), at(w - 1, y)); }
   const med = k => { const v = border.map(i => px[i + k]).sort((a, b) => a - b); return v[v.length >> 1]; };
-  const bg = [med(0), med(1), med(2)];
-  const dist = i => Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2]));
+  let bg = [med(0), med(1), med(2)];
+  // finta trasparenza: alcuni generatori disegnano la scacchiera grigia e bianca invece di lasciare lo sfondo vuoto
+  const lum = i => (px[i] + px[i + 1] + px[i + 2]) / 3, spread = i => Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]);
+  const bl = border.map(lum).sort((a, b) => a - b), lo = bl[Math.floor(bl.length * .1)], hi = bl[Math.floor(bl.length * .9)];
+  const checker = border.filter(i => spread(i) < 14).length / border.length > .9 && hi - lo > 35;
+  const dist = checker
+    ? i => Math.max(spread(i), lum(i) < lo - 4 ? lo - 4 - lum(i) : lum(i) > hi + 4 ? lum(i) - hi - 4 : 0)
+    : i => Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2]));
+  // acqua disegnata attorno a isolotti: azzurro-grigia, si toglie (il mare lo disegna il gioco)
+  const isWater = i => water && px[i + 2] >= px[i] + 5 && px[i + 1] >= px[i] - 2 && lum(i) > 55 && lum(i) < 238 && spread(i) < 80;
+  if (checker) { wide = false; }
   const notBg = border.filter(i => dist(i) > 24).length / border.length;
+  void bg;
   // riempimento dai bordi attraverso i pixel quasi identici allo sfondo
   const HARD = 14, SOFT = 70;
   const state = new Uint8Array(w * h); // 1 = sfondo
   const stack = [];
-  const push = (x, y) => { const p = y * w + x; if (!state[p] && dist(p * 4) <= HARD) { state[p] = 1; stack.push(p); } };
+  const push = (x, y) => { const p = y * w + x; if (!state[p] && (dist(p * 4) <= HARD || isWater(p * 4))) { state[p] = 1; stack.push(p); } };
   for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
   for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
   while (stack.length) {
@@ -141,7 +152,7 @@ function removeBackground(px, w, h, wide, fine, dropShadow) {
     if (comp.length >= MIN_POCKET && flat / comp.length > .6) { for (const p of comp) state[p] = 1; pockets++; }
   }
   const out = Buffer.from(px);
-  const unmix = (i, a) => { for (let k = 0; k < 3; k++) out[i + k] = a > 0.02 ? Math.max(0, Math.min(255, Math.round((px[i + k] - (1 - a) * bg[k]) / a))) : px[i + k]; out[i + 3] = Math.round(a * 255); };
+  const unmix = (i, a) => { const b0 = checker ? (lum(i) < (lo + hi) / 2 ? [lo, lo, lo] : [hi, hi, hi]) : bg; for (let k = 0; k < 3; k++) out[i + k] = a > 0.02 ? Math.max(0, Math.min(255, Math.round((px[i + k] - (1 - a) * b0[k]) / a))) : px[i + k]; out[i + 3] = Math.round(a * 255); };
   // luoghi: lo spiazzo di terra sfuma nello sfondo; tutta la sfumatura collegata diventa trasparenza graduale
   if (wide || dropShadow) {
     const WIDE = dropShadow ? 90 : 110, st2 = [];
@@ -212,7 +223,7 @@ async function prepare(file, name, kind, shared) {
     rgba = Buffer.alloc(data.length);
     for (let i = 0; i < data.length; i += 4) { const l = (data[i] + data[i + 1] + data[i + 2]) / 3; rgba[i] = rgba[i + 1] = rgba[i + 2] = 255; rgba[i + 3] = l > 128 ? 255 : 0; }
   } else if (opaque) {
-    const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin', kind === 'ship', kind === 'person'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
+    const r = removeBackground(data, w, h, kind === 'place' || kind === 'ruin', kind === 'ship', kind === 'person', name === 'emporio' || name === 'rovine'); rgba = r.rgba; if (r.warn) warn.push(r.warn);
   }
   const b = shared?.bbox ?? bbox(rgba, w, h);
   if (!b) throw new Error('immagine vuota dopo aver tolto lo sfondo');
@@ -251,9 +262,10 @@ async function prepare(file, name, kind, shared) {
       input = await sharp(piece).extract({ left: cl, top: ct, width: sw - cl - cr, height: sh - ct - cb }).toBuffer();
       left += cl; top += ct;
     }
-    const f = join(dir, outName + '.png');
+    const f = join(dir, outName + '.webp');
+    for (const old of ['.png', '.webp']) { try { rmSync(join(dir, outName + old)); } catch { /* non c'era */ } }
     await sharp({ create: { width: K.W, height: K.H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-      .composite([{ input, left, top }]).png({ compressionLevel: 9 }).toFile(f);
+      .composite([{ input, left, top }]).webp({ quality: 88, alphaQuality: 95, effort: 6, smartSubsample: true }).toFile(f);
     return f;
   };
   const outFile = await place(rgba, name);

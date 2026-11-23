@@ -6,8 +6,8 @@ import { colWorkers, type Unit, type Colony, type Village } from '../engine/stat
 import { faceOf, isMoving, clamp01, ease } from './anim';
 import { reduceMotion } from './terrain';
 
-// Vite include nella build ogni PNG presente sotto art/ (anche nessuno).
-const urls = import.meta.glob(['/art/**/*.png', '!/art/anteprima.png', '!/art/da-preparare/**'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+// Vite include nella build ogni immagine (PNG o WebP) delle cartelle personaggi, navi e luoghi.
+const urls = import.meta.glob(['/art/{personaggi,navi,luoghi}/*.{png,webp}'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const imgs = new Map<string, HTMLImageElement>();
 let ctx: CanvasRenderingContext2D;
 export function setArtCtx(c: CanvasRenderingContext2D) { ctx = c; }
@@ -15,7 +15,7 @@ export function setArtCtx(c: CanvasRenderingContext2D) { ctx = c; }
 /** Carica tutte le immagini; onLoad viene chiamata a ogni immagine pronta, per ridisegnare. */
 export function loadArt(onLoad: () => void) {
   for (const [path, url] of Object.entries(urls)) {
-    const key = path.replace(/^\/art\//, '').replace(/\.png$/i, '').toLowerCase();
+    const key = path.replace(/^\/art\//, '').replace(/\.(png|webp)$/i, '').toLowerCase();
     const im = new Image();
     im.onload = () => { imgs.set(key, im); onLoad(); };
     im.onerror = () => console.warn('Immagine non leggibile:', path);

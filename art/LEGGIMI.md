@@ -1,6 +1,6 @@
 # Grafica illustrata
 
-Le immagini messe qui sostituiscono i disegni in codice. Le regole complete sono nella
+Le immagini messe qui sostituiscono i disegni in codice (PNG o WebP). Le regole complete sono nella
 "Scheda tecnica degli sprite di Approdi": https://claude.ai/artifact/YKugAFUCbmX5byY78PpMif
 
 In breve:
@@ -20,11 +20,12 @@ In breve:
 
 Le immagini dei generatori (per esempio i JPEG di Gemini con sfondo bianco) non vanno ritoccate a mano:
 
-1. mettile in `art/da-preparare/` con il nome dello sprite, in qualsiasi formato (`agricoltore.jpg`, `veliero.jpeg`…);
+1. mettile in `art/originali/` con il nome dello sprite, in qualsiasi formato (`agricoltore.jpg`, `veliero.jpeg`…);
 2. lancia `npm run sprite`.
 
 Lo strumento toglie lo sfondo uniforme con bordi morbidi, ritaglia, scala e posa ogni soggetto sul suo punto di appoggio,
-e salva i PNG nelle cartelle giuste. `art/anteprima.png` mostra il risultato su fondo scuro con il punto di appoggio in rosso.
+e salva gli sprite in WebP con trasparenza nelle cartelle giuste (circa un sesto del peso dei PNG).
+Gli originali restano in `art/originali/`: quando lo strumento migliora, `npm run sprite` rigenera tutto. `art/anteprima.png` mostra il risultato su fondo scuro con il punto di appoggio in rosso.
 Sfondo consigliato: bianco per i personaggi, verde acceso (#00B140) per nave ed edifici, così bandiere e vele bianche restano.
 Maschere (`_maschera`) e fotogrammi (`_cammina_N`, `colono_martella_N`) riusano le misure della loro immagine principale.
 
