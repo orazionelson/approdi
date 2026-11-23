@@ -5,10 +5,11 @@ import { hash2 } from '../engine/noise';
 import { cam } from './camera';
 import { rises, RISE_MS, ease, clamp01, dust, sites, faceOf, isMoving } from './anim';
 import { drawPerson, drawShip, setPeopleCtx } from './people';
+import { setArtCtx, artPerson, artShip, artColony, artVillage, artEmporio, artRuin, artSite } from './art';
 import { reduceMotion } from './terrain';
 
 let ctx: CanvasRenderingContext2D;
-export function setCtx(c: CanvasRenderingContext2D) { ctx = c; setPeopleCtx(c); }
+export function setCtx(c: CanvasRenderingContext2D) { ctx = c; setPeopleCtx(c); setArtCtx(c); }
 
 const COS: number[] = [], SIN: number[] = [];
 for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); COS.push(Math.cos(a)); SIN.push(Math.sin(a)); }
@@ -78,6 +79,10 @@ function house(hx: number, hy: number, w: number, h: number, sc: number) {
 export function drawColony(o: Colony, x: number, y: number, s: number, t: number) {
   const pop = colWorkers(o).length, t0 = rises.get(o.id);
   const rp = t0 === undefined ? 1 : clamp01((t - t0) / RISE_MS);
+  if (artColony(o, x, y, s, rp)) {
+    if (s > 14 && rp > .6) { ctx.globalAlpha = clamp01((rp - .6) / .3); label(o.name + '  ' + pop, x, y + s * .78, Math.max(11, s * .38), '#fff6dc'); ctx.globalAlpha = 1; }
+    return;
+  }
   const g0 = ease.outCubic(clamp01(rp * 2.5));
   ctx.fillStyle = `rgba(0,0,0,${.28 * g0})`; ctx.beginPath(); ctx.ellipse(x + s * .05, y + s * .3, s * .66 * g0, s * .26 * g0, 0, 0, 7); ctx.fill();
   const gr = ctx.createRadialGradient(x, y + s * .12, s * .05, x, y + s * .12, s * .66 * g0 + .1);
@@ -109,7 +114,7 @@ export function drawColony(o: Colony, x: number, y: number, s: number, t: number
 }
 export function drawVillage(v: Village, x: number, y: number, s: number) {
   const ts: [number, number, number][] = [[-.3, .1, .3], [.08, -.12, .36], [.34, .16, .26]];
-  for (const [ox, oy, z] of ts) {
+  if (!artVillage(v, x, y, s)) for (const [ox, oy, z] of ts) {
     const tx = x + ox * s, ty = y + oy * s, w = z * s;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(tx + w * .1, ty + w * .48, w * .8, w * .18, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#9a6440'; ctx.beginPath(); ctx.moveTo(tx, ty - w); ctx.lineTo(tx + w * .75, ty + w * .45); ctx.lineTo(tx - w * .75, ty + w * .45); ctx.closePath(); ctx.fill();
@@ -124,6 +129,7 @@ export function drawVillage(v: Village, x: number, y: number, s: number) {
   if (s > 16) label(v.name, x, y + s * .75, Math.max(10, s * .32), v.visited ? '#d9cdb8' : '#ffe08a');
 }
 export function drawEmporio(x: number, y: number, s: number) {
+  if (artEmporio(x, y, s)) { if (s > 14) label('Emporio', x, y + s * .62, Math.max(10, s * .34), '#ffe9b0'); return; }
   ctx.fillStyle = '#e8dcc0'; ctx.strokeStyle = '#2c2620'; ctx.lineWidth = Math.max(1, s * .05);
   ctx.fillRect(x - s * .18, y - s * .45, s * .36, s * .75); ctx.strokeRect(x - s * .18, y - s * .45, s * .36, s * .75);
   ctx.fillStyle = '#2c4c63'; ctx.beginPath(); ctx.moveTo(x - s * .26, y - s * .45); ctx.lineTo(x, y - s * .75); ctx.lineTo(x + s * .26, y - s * .45); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -133,6 +139,7 @@ export function drawEmporio(x: number, y: number, s: number) {
   if (s > 14) label('Emporio', x, y + s * .62, Math.max(10, s * .34), '#ffe9b0');
 }
 export function drawRuin(x: number, y: number, s: number) {
+  if (artRuin(x, y, s)) return;
   ctx.fillStyle = '#d8d2c4'; ctx.strokeStyle = '#4a463e'; ctx.lineWidth = Math.max(1, s * .04);
   for (const [ox, hh] of [[-.2, .4], [0, .22], [.2, .32]]) { ctx.fillRect(x + ox * s - s * .06, y + s * .15 - hh * s, s * .12, hh * s); ctx.strokeRect(x + ox * s - s * .06, y + s * .15 - hh * s, s * .12, hh * s); }
   ctx.fillRect(x - s * .3, y + s * .15, s * .6, s * .07); ctx.strokeRect(x - s * .3, y + s * .15, s * .6, s * .07);
@@ -141,12 +148,12 @@ export function drawRuin(x: number, y: number, s: number) {
 export function drawUnit(u: Unit, x: number, y: number, s: number, count: number, selected: boolean, t: number) {
   const dim = u.mp <= 0 && u.own === 'p' && !selected;
   if (u.type === 'nave') {
-    drawShip(x, y + s * .05, s * 1.05, { id: u.id, flag: FACT[u.own].col, face: faceOf(u.id), moving: isMoving(u.id), t, dim });
+    if (!artShip(u, x, y, s, dim)) drawShip(x, y + s * .05, s * 1.05, { id: u.id, flag: FACT[u.own].col, face: faceOf(u.id), moving: isMoving(u.id), t, dim });
     const n = passengers(u).length;
     if (n && s > 14) { ctx.fillStyle = '#1f7368'; ctx.beginPath(); ctx.arc(x - s * .5, y - s * .55, s * .17, 0, 7); ctx.fill(); label(String(n), x - s * .5, y - s * .55, Math.max(9, s * .24)); }
   } else {
     const own = u.own || 'p', foe = own !== 'p' && own !== 'n';
-    drawPerson(x, y, s * .95, {
+    if (!artPerson(u, x, y, s, t, dim)) drawPerson(x, y, s * .95, {
       id: u.id, skill: u.skill, armed: !!u.armed, warrior: u.type === 'guerriero',
       faction: foe ? FACT[own].col : null,
       base: foe ? FACT[own].col : own === 'n' ? '#8a5a33' : '#e9e2cf',
@@ -162,12 +169,15 @@ const PERIOD = 720;
 export function drawSite(u: Unit, x: number, y: number, s: number, t: number) {
   const t0 = sites.get(u.id) ?? t - 99999;
   const p = reduceMotion ? 1 : clamp01((t - t0) / 2600);
+  const ph = reduceMotion ? .5 : ((t - t0) % PERIOD) / PERIOD;
+  const art = artSite(x, y, s, p, ph);
+  const fx = x + s * .2, fy = y + s * .25, fw = s * .46, fh = s * .5;
+  if (!art.site) {
   // terreno battuto e materiali
   ctx.fillStyle = 'rgba(120,92,60,.55)'; ctx.beginPath(); ctx.ellipse(x + s * .05, y + s * .22, s * .6, s * .3, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#8a6038'; ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = Math.max(1, s * .025);
   for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(x - s * .42 + i * s * .03, y + s * .3 - i * s * .07, s * .16, s * .045, 0, 0, 7); ctx.fill(); ctx.stroke(); }
   // impalcatura
-  const fx = x + s * .2, fy = y + s * .25, fw = s * .46, fh = s * .5;
   const posts = [fx - fw / 2, fx - fw / 6, fx + fw / 6, fx + fw / 2];
   ctx.strokeStyle = '#7a5530'; ctx.lineWidth = Math.max(1.5, s * .05); ctx.lineCap = 'round';
   posts.forEach((px, i) => {
@@ -183,11 +193,11 @@ export function drawSite(u: Unit, x: number, y: number, s: number, t: number) {
     ctx.beginPath(); ctx.moveTo(posts[0] - s * .04, fy - fh); ctx.lineTo(fx, fy - fh - s * .28 * roof); ctx.lineTo(posts[3] + s * .04, fy - fh); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(posts[0], fy - fh * .5); ctx.lineTo(posts[3], fy - fh * .5); ctx.stroke();
   }
+  }
   // colono al lavoro
-  const ph = reduceMotion ? .5 : ((t - t0) % PERIOD) / PERIOD;
   const ang = ph < .7 ? .35 - 2.2 * ease.outCubic(ph / .7) : ph < .8 ? -1.85 + 2.5 * ((ph - .7) / .1) : .65 - .3 * ((ph - .8) / .2);
   const wx = x - s * .2, wy = y + s * .02;
-  drawPerson(wx, wy, s * .9, { id: u.id, skill: u.skill, armed: false, warrior: false, faction: u.own === 'p' ? null : FACT[u.own].col, base: u.own === 'p' ? '#e9e2cf' : FACT[u.own].col, face: 1, walk: null, hammer: ang });
+  if (!art.worker) drawPerson(wx, wy, s * .9, { id: u.id, skill: u.skill, armed: false, warrior: false, faction: u.own === 'p' ? null : FACT[u.own].col, base: u.own === 'p' ? '#e9e2cf' : FACT[u.own].col, face: 1, walk: null, hammer: ang });
   if (!reduceMotion) {
     const hit = Math.floor((t - t0 - .78 * PERIOD) / PERIOD);
     if (hit >= 0 && lastHit.get(u.id) !== hit) {

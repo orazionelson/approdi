@@ -1,0 +1,182 @@
+// Grafica illustrata: le immagini nella cartella art/ sostituiscono i disegni in codice.
+// Le regole (nomi, tele, punti di appoggio) sono quelle della "Scheda tecnica degli sprite di Approdi".
+// Se un'immagine manca, le funzioni restituiscono false e resta il disegno in codice.
+import { FACT } from '../engine/data';
+import { colWorkers, type Unit, type Colony, type Village } from '../engine/state';
+import { faceOf, isMoving, clamp01, ease } from './anim';
+import { reduceMotion } from './terrain';
+
+// Vite include nella build ogni PNG presente sotto art/ (anche nessuno).
+const urls = import.meta.glob('/art/**/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const imgs = new Map<string, HTMLImageElement>();
+let ctx: CanvasRenderingContext2D;
+export function setArtCtx(c: CanvasRenderingContext2D) { ctx = c; }
+
+/** Carica tutte le immagini; onLoad viene chiamata a ogni immagine pronta, per ridisegnare. */
+export function loadArt(onLoad: () => void) {
+  for (const [path, url] of Object.entries(urls)) {
+    const key = path.replace(/^\/art\//, '').replace(/\.png$/i, '').toLowerCase();
+    const im = new Image();
+    im.onload = () => { imgs.set(key, im); onLoad(); };
+    im.onerror = () => console.warn('Immagine non leggibile:', path);
+    im.src = url;
+  }
+}
+export const artKeys = () => [...imgs.keys()].sort();
+const get = (k: string) => imgs.get(k) ?? null;
+
+/** Varianti: base, base_2, base_3… scelte in modo stabile per ogni unità o luogo. */
+function variant(base: string, seed: number): string | null {
+  const list: string[] = [];
+  if (imgs.has(base)) list.push(base);
+  for (let i = 2; i <= 9; i++) if (imgs.has(base + '_' + i)) list.push(base + '_' + i);
+  return list.length ? list[Math.abs(seed | 0) % list.length] : null;
+}
+
+// Tinta di fazione: dove la maschera è bianca, l'immagine diventa grigia e poi
+// viene moltiplicata per il colore, così ombre e pieghe restano.
+const tintCache = new Map<string, HTMLCanvasElement>();
+function tinted(key: string, color: string): CanvasImageSource | null {
+  const im = get(key); if (!im) return null;
+  const mask = get(key + '_maschera'); if (!mask) return im;
+  const ck = key + '|' + color;
+  const hit = tintCache.get(ck); if (hit) return hit;
+  const w = im.naturalWidth, h = im.naturalHeight;
+  const layer = document.createElement('canvas'); layer.width = w; layer.height = h;
+  const l = layer.getContext('2d')!;
+  l.drawImage(im, 0, 0);
+  l.globalCompositeOperation = 'saturation'; l.fillStyle = '#808080'; l.fillRect(0, 0, w, h);
+  l.globalCompositeOperation = 'multiply'; l.fillStyle = color; l.fillRect(0, 0, w, h);
+  l.globalCompositeOperation = 'destination-in'; l.drawImage(mask, 0, 0, w, h);
+  l.globalCompositeOperation = 'destination-in'; l.drawImage(im, 0, 0);
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const g = out.getContext('2d')!;
+  g.drawImage(im, 0, 0); g.drawImage(layer, 0, 0);
+  tintCache.set(ck, out);
+  return out;
+}
+
+const dims = (im: CanvasImageSource): [number, number] => im instanceof HTMLImageElement ? [im.naturalWidth, im.naturalHeight] : [(im as HTMLCanvasElement).width, (im as HTMLCanvasElement).height];
+/** Disegna l'immagine con il punto di appoggio (ax, ay, in frazioni della tela) in (x, y), larga w pixel. */
+function blit(im: CanvasImageSource, x: number, y: number, w: number, ax: number, ay: number, flip = 1) {
+  const [iw, ih] = dims(im), h = w * ih / iw;
+  ctx.save(); ctx.translate(x, y); ctx.scale(flip, 1);
+  ctx.drawImage(im, -ax * w, -ay * h, w, h);
+  ctx.restore();
+}
+function pennant(x: number, y: number, s: number, color: string) {
+  ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = Math.max(1, s * .03);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - s * .32); ctx.stroke();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, y - s * .32); ctx.lineTo(x + s * .24, y - s * .26); ctx.lineTo(x, y - s * .19); ctx.closePath(); ctx.fill();
+}
+function shadow(x: number, y: number, rx: number, ry: number, a = .36) {
+  ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill();
+}
+
+// Tele e punti di appoggio della scheda tecnica
+const PERSON = { ax: .5, ay: 236 / 256, w: 1.09 };
+const SHIP = { ax: .5, ay: 300 / 384, w: 1.6 };
+const PLACE = { ax: .5, ay: 290 / 384, w: 1.875 };
+const RUIN = { ax: .5, ay: 220 / 288, w: 1.41 };
+
+const companyColor = (own: string) => own !== 'n' && own in FACT ? FACT[own as keyof typeof FACT].col : null;
+
+export function artPerson(u: Unit, x: number, y: number, s: number, t: number, dim: boolean): boolean {
+  const kind = u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono');
+  const base = 'personaggi/' + kind;
+  let key = variant(base, u.id);
+  if (!key) return false;
+  let bob = 0;
+  if (isMoving(u.id) && !reduceMotion) {
+    const f = 1 + Math.floor(t / 125) % 4;
+    if (imgs.has(base + '_cammina_' + f)) key = base + '_cammina_' + f;
+    else bob = Math.abs(Math.sin(t / 90)) * s * .035;
+  }
+  const rival = u.own !== 'p' && u.own !== 'n';
+  const im = rival ? tinted(key, FACT[u.own].col) : get(key);
+  if (!im) return false;
+  const fy = y + s * .31;
+  ctx.save(); if (dim) ctx.globalAlpha = .72;
+  shadow(x + s * .04, fy + s * .02, s * .28, s * .085);
+  ctx.strokeStyle = rival ? FACT[u.own].col : u.own === 'n' ? '#8a5a33' : '#e9e2cf';
+  ctx.lineWidth = Math.max(1.5, s * .055); ctx.beginPath(); ctx.ellipse(x, fy, s * .26, s * .085, 0, 0, 7); ctx.stroke();
+  blit(im, x, fy - bob, s * PERSON.w, PERSON.ax, PERSON.ay, faceOf(u.id));
+  ctx.restore();
+  return true;
+}
+
+export function artShip(u: Unit, x: number, y: number, s: number, dim: boolean): boolean {
+  if (!imgs.has('navi/veliero')) return false;
+  const col = companyColor(u.own) ?? '#1f7368', hasMask = imgs.has('navi/veliero_maschera');
+  const im = hasMask ? tinted('navi/veliero', col)! : get('navi/veliero')!;
+  const face = faceOf(u.id), wy = y + s * .28;
+  ctx.save(); if (dim) ctx.globalAlpha = .75;
+  shadow(x, wy + s * .03, s * .7, s * .12, .3);
+  if (isMoving(u.id)) {
+    ctx.strokeStyle = 'rgba(235,245,250,.55)'; ctx.lineWidth = Math.max(1, s * .03); ctx.lineCap = 'round';
+    const bx = x - face * s * .6;
+    ctx.beginPath(); ctx.moveTo(bx, wy - s * .02); ctx.quadraticCurveTo(bx - face * s * .3, wy - s * .05, bx - face * s * .5, wy - s * .14);
+    ctx.moveTo(bx, wy + s * .03); ctx.quadraticCurveTo(bx - face * s * .3, wy + s * .07, bx - face * s * .5, wy + s * .15); ctx.stroke();
+  }
+  blit(im, x, wy, s * SHIP.w, SHIP.ax, SHIP.ay, face);
+  ctx.fillStyle = 'rgba(30,80,100,.35)'; ctx.beginPath(); ctx.ellipse(x, wy + s * .01, s * .62, s * .04, 0, 0, 7); ctx.fill();
+  if (!hasMask) pennant(x - face * s * .55, y - s * .3, s, col);
+  ctx.restore();
+  return true;
+}
+
+/** rp = avanzamento dell'animazione di nascita, da 0 a 1 */
+export function artColony(o: Colony, x: number, y: number, s: number, rp: number): boolean {
+  const pop = colWorkers(o).length, want = pop >= 10 ? 4 : pop >= 6 ? 3 : pop >= 3 ? 2 : 1;
+  let key: string | null = null;
+  for (let i = want; i >= 1 && !key; i--) if (imgs.has('luoghi/colonia_' + i)) key = 'luoghi/colonia_' + i;
+  for (let i = want + 1; i <= 4 && !key; i++) if (imgs.has('luoghi/colonia_' + i)) key = 'luoghi/colonia_' + i;
+  if (!key) return false;
+  const col = companyColor(o.own) ?? '#1f7368', hasMask = imgs.has(key + '_maschera');
+  const im = hasMask ? tinted(key, col)! : get(key)!;
+  const by = y + s * .36, sc = rp >= 1 ? 1 : .55 + .45 * ease.outBack(clamp01(rp)), w = s * PLACE.w * sc;
+  ctx.save(); ctx.globalAlpha = clamp01(rp * 2.5);
+  const back = o.b.palizzata ? get('luoghi/palizzata_retro') : null, front = o.b.palizzata ? get('luoghi/palizzata_fronte') : null;
+  if (back) blit(back, x, by, w, PLACE.ax, PLACE.ay);
+  blit(im, x, by, w, PLACE.ax, PLACE.ay);
+  if (front) blit(front, x, by, w, PLACE.ax, PLACE.ay);
+  if (!hasMask) pennant(x + s * .5, y - s * .3, s, col);
+  ctx.restore();
+  return true;
+}
+
+export function artVillage(v: Village, x: number, y: number, s: number): boolean {
+  let seed = 0; for (const ch of v.name) seed = seed * 31 + ch.charCodeAt(0);
+  const list = [1, 2, 3].map(i => 'luoghi/villaggio_' + i).filter(k => imgs.has(k));
+  if (!list.length) return false;
+  blit(get(list[Math.abs(seed) % list.length])!, x, y + s * .36, s * PLACE.w, PLACE.ax, PLACE.ay);
+  return true;
+}
+export function artEmporio(x: number, y: number, s: number): boolean {
+  const im = get('luoghi/emporio'); if (!im) return false;
+  blit(im, x, y + s * .36, s * PLACE.w, PLACE.ax, PLACE.ay);
+  return true;
+}
+export function artRuin(x: number, y: number, s: number): boolean {
+  const im = get('luoghi/rovine'); if (!im) return false;
+  blit(im, x, y + s * .3, s * RUIN.w, RUIN.ax, RUIN.ay);
+  return true;
+}
+/** Cantiere: lo stadio avanza con p (0–1); il colono che martella usa i fotogrammi, se ci sono. */
+export function artSite(x: number, y: number, s: number, p: number, phase: number): { site: boolean; worker: boolean } {
+  const stage = p < .34 ? 1 : p < .67 ? 2 : 3;
+  let key: string | null = null;
+  for (let i = stage; i >= 1 && !key; i--) if (imgs.has('luoghi/cantiere_' + i)) key = 'luoghi/cantiere_' + i;
+  if (key) blit(get(key)!, x + s * .15, y + s * .36, s * PLACE.w * .85, PLACE.ax, PLACE.ay);
+  // fotogrammi disponibili; se ne manca qualcuno si usa il più vicino, mai il disegno in codice a intermittenza
+  const frames = [1, 2, 3, 4].filter(i => imgs.has('personaggi/colono_martella_' + i));
+  const want = phase < .45 ? 1 : phase < .7 ? 2 : phase < .8 ? 3 : 4;
+  const frame = frames.length ? frames.reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a) : 0;
+  const wk = frame ? get('personaggi/colono_martella_' + frame) : null;
+  if (wk) {
+    const wx = x - s * .3, fy = y + s * .31;
+    shadow(wx + s * .04, fy + s * .02, s * .28, s * .085);
+    blit(wk, wx, fy, s * PERSON.w, PERSON.ax, PERSON.ay, 1);
+  }
+  return { site: !!key, worker: !!wk };
+}

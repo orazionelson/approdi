@@ -1,6 +1,6 @@
 // Avvio: collega motore, grafica e interfaccia.
 import './styles.css';
-import { S, U, C, isVisible } from './engine/state';
+import { S, U, C, isVisible, updateVis } from './engine/state';
 import { on } from './engine/events';
 import { initTerrain, resizeTerrain, drawTerrain, glOn, reduceMotion, seaMoving } from './render/terrain';
 import { initOverlay, resizeOverlay, render } from './render/renderer';
@@ -10,6 +10,7 @@ import { refresh, renderLog, $ } from './ui/hud';
 import { openModal } from './ui/modals';
 import { initActions, load, startNewGame, founded, onAttackPrompt } from './ui/actions';
 import { initInput } from './ui/input';
+import { loadArt, artKeys } from './render/art';
 import { toast } from './ui/hud';
 import { ui, selUnit } from './ui/state';
 
@@ -49,6 +50,7 @@ on(e => {
 });
 
 initActions();
+loadArt(() => { flags.dirty = true; });
 initInput(overlay);
 if (!load()) { startNewGame(); openModal('intro'); }
 refresh(); renderLog();
@@ -70,4 +72,4 @@ import { startFounding } from './engine/colony';
 import { findPath, advance } from './engine/movement';
 import { newGame } from './engine/game';
 import { centerOn, zoomAt } from './render/camera';
-(window as any).__approdi = { get S() { return S; }, ui, refresh, endTurnUI, startFounding, findPath, advance, newGame, centerOn, zoomAt, U, C, openModal };
+(window as any).__approdi = { get S() { return S; }, ui, refresh, endTurnUI, startFounding, findPath, advance, newGame, centerOn, zoomAt, U, C, openModal, artKeys, updateVis };

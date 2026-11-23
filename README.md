@@ -20,6 +20,7 @@ La build produce `dist/index.html`, che si apre direttamente dal disco, e `dist/
 | `src/engine/` | Regole e stato del gioco. Non usa il browser: si testa con Node. |
 | `src/render/` | Terreno in WebGL2, sprite su canvas 2D, camera e animazioni. |
 | `src/ui/` | Pannelli, finestre, comandi da tastiera e tocco. |
+| `art/` | Grafica illustrata facoltativa: ogni PNG presente sostituisce il disegno in codice (vedi `art/LEGGIMI.md`). |
 | `tests/` | Test del motore, tra cui partite simulate di 300 turni. |
 | `legacy/` | La prima versione in un unico file HTML, per confronto. |
 
