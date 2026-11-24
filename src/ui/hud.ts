@@ -51,7 +51,7 @@ export function renderTop() {
   $('stats').innerHTML = `<div class="stat"><small>Turno</small><b>${S.turn}</b></div>
   <div class="stat"><small>Oro</small><b style="color:var(--brass)">${S.gold}</b></div>
   <div class="stat"><small>Autonomia</small><b>${S.auto} / ${GOAL}</b><div class="prog"><i style="width:${pct}%"></i></div></div>
-  ${S.indep ? `<div class="stat hide-s" title="Guerra d’autogoverno"><small>Spedizione</small><b class="neg">ondata ${S.indep.sent}/${S.indep.waves} · ${S.units.filter(u => u.own === 'c' && u.type === 'colono').length} soldati</b></div>`
+  ${S.indep ? `<div class="stat hide-s" title="Guerra d’autogoverno"><small>Spedizione</small><b class="neg">ondata ${S.indep.sent}/${S.indep.waves} · ${S.units.filter(u => u.own === 'c' && u.armed).length} soldati</b></div>`
     : `<div class="stat hide-s"><small>Decima</small><b>${effTax()}%</b></div>
   <div class="stat hide-s" title="Ricarico della Compagnia sugli acquisti all’Emporio"><small>Ricarico</small><b class="${cmp().ten >= TEN_INSPECT ? 'neg' : ''}">${markup()}%</b></div>`}
   <div class="stat hide-s"><small>Rivale in testa</small><b>${lead} / ${GOAL}</b></div>`;

@@ -82,7 +82,7 @@ export const colWorkers = (col: Colony) => S.units.filter(u => u.inColony === co
 export const shipAt = (c: number, r: number) => mapUnitsAt(c, r).find(u => u.type === 'nave');
 
 export function unitName(u: Unit) {
-  if (u.type === 'nave') return (u.ship ? SHIPS[u.ship].n : 'Nave') + ' ' + u.name;
+  if (u.type === 'nave') return (u.ship ? SHIPS[u.ship].n : 'Nave') + ' ' + u.name + (u.own && u.own !== 'p' ? ' di ' + FACT[u.own].n : '');
   if (u.type === 'guerriero') return 'Guerrieri delle Maree';
   if (u.own === 'c' && u.type === 'colono') return u.mounted ? 'Dragoni della Compagnia' : 'Fanteria della Compagnia';
   const sk = u.skill ? SKILL[u.skill].n : '';

@@ -186,7 +186,7 @@ function attackHTML() {
 function indepSection() {
   const X = S.indep;
   if (X) {
-    const foes = S.units.filter(u => u.own === 'c'), troops = foes.filter(u => u.type === 'colono'), ships = foes.filter(u => u.type === 'nave');
+    const foes = S.units.filter(u => u.own === 'c'), troops = foes.filter(u => u.armed), ships = foes.filter(u => u.type === 'nave');
     const held = S.colonies.filter(o => o.own === 'c');
     return `<div class="buildrow"><div style="flex:1"><b class="neg">Guerra d’autogoverno</b><small>Dichiarata al turno ${X.since} · ondate partite ${X.sent} su ${X.waves}${X.sent < X.waves ? ` · la prossima salpa tra ${Math.max(0, X.next - S.turn)} turni` : ''}</small>
       <small>Forze della Compagnia nell’arcipelago: ${troops.length} soldati, ${ships.length} ${ships.length === 1 ? 'vascello' : 'vascelli'}${held.length ? ` · tiene ${held.map(o => esc(o.name)).join(', ')}` : ''}</small>
