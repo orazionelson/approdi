@@ -118,7 +118,8 @@ export const RIVALS: Rival[] = ['r1', 'r2'];
  * food = cibo in più per colonia rivale a turno · auto = moltiplicatore dell'autonomia rivale
  * rel = quanto peggiorano i rapporti a turno se avete colonie vicine · gold = oro iniziale dei rivali
  * buyAssi = i rivali comprano assi per costruire il Consiglio · warAt = sotto questi rapporti un rivale dichiara guerra (0 = mai)
- * navy = materiali che la casa madre manda ogni turno alla colonia rivale con i due mastri, per porto, cantiere e vascelli (0 = niente flotta da guerra)
+ * navy = materiali che la casa madre manda ogni turno alla colonia principale rivale: per il Collegio (dopo la Scuola) e poi,
+ *   con i due mastri, per porto, cantiere e vascelli (0 = nessun aiuto e niente flotta da guerra)
  */
 export const DIFF = [
   { n: 'Facile', d: 'Rivali più lenti e pacifici, più oro all’inizio', food: 0, auto: .5, rel: .3, gold: 150, buyAssi: false, myGold: 450, warAt: 0, navy: 0 },

@@ -87,7 +87,9 @@ function aiPlan(col: Colony) {
   let food = (centerOut(col).cibo || 0) - pop * 2;
   const rest: Unit[] = [];
   const isFarmer = (u: Unit) => u.skill === 'agricoltore' || u.skill === 'pescatore' || u.skill === 'agronomo' ? 1 : 0;
-  for (const u of ws.slice().sort((a, b) => isFarmer(b) - isFarmer(a))) {
+  // al cibo prima i contadini, poi chi non ha mestiere; gli esperti di bottega e di legname per ultimi
+  const foodRank = (u: Unit) => isFarmer(u) ? 0 : !u.skill ? 1 : SKILL[u.skill].b || SKILL[u.skill].g ? 3 : 2;
+  for (const u of ws.slice().sort((a, b) => foodRank(a) - foodRank(b))) {
     const sk = u.skill ? SKILL[u.skill] : null;
     if (food >= target || (sk && sk.b && col.b[sk.b] && food >= 2)) { rest.push(u); continue; }
     const t = bestTile(u, 'cibo');
@@ -120,19 +122,29 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   aiSchool(col);
   aiSpecialists(col);
   aiYard(col, F);
+  if (col.own !== 'p' && !aiStats.tMastri && hasMasters2(col)) aiStats.tMastri = S.turn;
   const ws = colWorkers(col);
   // attrezzi per il Collegio della colonia principale: i rivali che non li producono li ricevono come le assi
   const isCapital = S.colonies.filter(o => o.own === col.own).sort((a, b) => colWorkers(b).length - colWorkers(a).length)[0] === col;
-  if (isCapital && col.own !== 'p' && DIFF[S.diff ?? 1].buyAssi && col.b.scuola && !col.b.collegio && (col.store.assi || 0) >= 90 && (col.store.attrezzi || 0) < 40 && F.gold >= 180) {
-    F.gold -= 150; col.store.attrezzi = (col.store.attrezzi || 0) + 40;
+  if (isCapital && col.own !== 'p' && DIFF[S.diff ?? 1].buyAssi && col.b.scuola && !col.b.collegio && (col.store.assi || 0) >= 70 && (col.store.attrezzi || 0) < 40 && F.gold >= 130) {
+    F.gold -= 120; col.store.attrezzi = (col.store.attrezzi || 0) + 40;
   }
+  // la casa madre aiuta la colonia principale a costruire il Collegio
+  const navy = col.own === 'p' ? 0 : DIFF[S.diff ?? 1].navy;
+  if (navy && isCapital && col.b.scuola && !col.b.collegio && ws.length >= 4) {
+    col.store.assi = (col.store.assi || 0) + Math.round(3 * navy);
+    col.store.attrezzi = (col.store.attrezzi || 0) + Math.round(1.5 * navy);
+  }
+  // assi per Scuola e Collegio della colonia principale, con lo stesso aiuto del Consiglio
+  const study = isCapital && col.b.consiglio && ws.length >= 4 ? (!col.b.scuola ? 'scuola' : !col.b.collegio ? 'collegio' : null) : null;
+  if (study && col.own !== 'p' && DIFF[S.diff ?? 1].buyAssi && (col.store.assi || 0) < BLD[study].cost!.assi! && F.gold >= 150) { F.gold -= 120; col.store.assi = (col.store.assi || 0) + 40; }
   // assi per il Consiglio: i rivali le ottengono come aiuto; il giocatore automatico le compra a prezzo di mercato
   // carovane: le colonie vicine della stessa compagnia si passano assi e attrezzi via terra
   const want: [Good, number][] = [];
   if (!col.b.consiglio && ws.length >= 2) want.push(['assi', 50]);
   if (col.b.scuola && !col.b.collegio) want.push(['attrezzi', 40]);
   // la colonia principale raccoglie i materiali per scuola, collegio, porto e cantiere
-  if (isCapital && ws.length >= 5) { want.push(['assi', 160]); want.push(['legno', 60]); if (col.b.scuola) want.push(['attrezzi', 100]); }
+  if (isCapital && ws.length >= 3) { want.push(['assi', 160]); want.push(['legno', 60]); if (col.b.scuola) want.push(['attrezzi', 100]); }
   for (const [g, amt] of want) for (const o of S.colonies) {
     if ((col.store[g] || 0) >= amt) break;
     if (o === col || o.own !== col.own || dist(o.c, o.r, col.c, col.r) > 10) continue;
@@ -154,8 +166,8 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   if (nearCap) wanted.push('magazzino');
   // la colonia principale di ogni compagnia diventa il suo centro di studi
   const capital = S.colonies.filter(o => o.own === col.own).sort((a, b) => colWorkers(b).length - colWorkers(a).length)[0] === col;
-  if (ws.length >= 6 || (capital && ws.length >= 5)) wanted.push('scuola');
-  if (col.b.scuola && (ws.length >= 7 || (capital && ws.length >= 5))) wanted.push('collegio');
+  if (ws.length >= 6 || (capital && ws.length >= 4 && col.b.consiglio)) wanted.push('scuola');
+  if (col.b.scuola && (ws.length >= 7 || (capital && ws.length >= 4))) wanted.push('collegio');
   if (col.b.collegio && (ws.length >= 9 || (capital && ws.length >= 7))) wanted.push('accademia');
   // nella colonia principale si risparmia per gli edifici di studio prima di stalle e officine
   const saving = capital && wanted.some(k => (k === 'scuola' || k === 'collegio' || k === 'accademia' || k === 'porto' || k === 'cantiere_navale') && !col.b[k]);
@@ -169,7 +181,7 @@ function aiColony(col: Colony, F: Faction, trade = false) {
     if (saving && (k === 'scuderia' || k === 'officine' || k === 'magazzino')) continue;
     if (!col.b[k] && canAfford(col, BLD[k].cost)) {
       for (const g in BLD[k].cost) col.store[g as Good] -= BLD[k].cost![g as Good]!;
-      col.b[k] = 1; if (k === 'porto' || k === 'cantiere_navale') aiStats[k === 'porto' ? 'porti' : 'cantieri']++; if (k === 'cantiere_navale' && !aiStats.tCantiere) aiStats.tCantiere = S.turn;
+      col.b[k] = 1; if (k === 'porto' || k === 'cantiere_navale') aiStats[k === 'porto' ? 'porti' : 'cantieri']++; if (col.own !== 'p') { if (k === 'cantiere_navale' && !aiStats.tCantiere) aiStats.tCantiere = S.turn; if (k === 'scuola' && !aiStats.tScuola) aiStats.tScuola = S.turn; if (k === 'collegio' && !aiStats.tCollegio) aiStats.tCollegio = S.turn; }
       if (T(col.c, col.r).seen && (k === 'cantiere_navale'))  log(col.name + ' (' + FACT[col.own].n + ') apre un cantiere navale.', col.c, col.r);
       if (T(col.c, col.r).seen && k === 'palizzata') log(col.name + ' (' + FACT[col.own].n + ') si circonda di una palizzata.', col.c, col.r);
       break;
@@ -275,7 +287,7 @@ export function botTurn() {
 
 // ======================= NAVE: COMMERCIO E RECLUTE =======================
 /** Contatori per il banco di prova (non salvati). */
-export const aiStats = { trips: 0, recruits: 0, students: 0, sold: 0, sAssi: 0, sMil: 0, sNeed: 0, sRec: 0, abs: 0, porti: 0, cantieri: 0, vascelli: 0, cannonate: 0, tCantiere: 0, tVascello: 0 };
+export const aiStats = { trips: 0, recruits: 0, students: 0, sold: 0, sAssi: 0, sMil: 0, sNeed: 0, sRec: 0, abs: 0, porti: 0, cantieri: 0, vascelli: 0, cannonate: 0, tCantiere: 0, tVascello: 0, tScuola: 0, tCollegio: 0, tMastri: 0 };
 /** Quanta merce tenere in colonia; il resto si vende. */
 function keepOf(col: Colony, g: Good): number {
   switch (g) {
