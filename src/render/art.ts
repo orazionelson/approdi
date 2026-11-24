@@ -182,12 +182,13 @@ export function artTreasure(x: number, y: number, s: number): boolean {
 }
 
 /** Scala della nave sulla mappa rispetto al veliero. */
-const SHIP_SCALE = { veliero: 1, mercantile: .78, vascello: 1.12 } as const;
+const SHIP_SCALE = { veliero: 1, mercantile: .8, vascello: 1.1 } as const;
 export function artShip(u: Unit, x: number, y: number, s: number, dim: boolean): boolean {
   const kind = shipKind(u), own = imgs.has('navi/' + kind), key = own ? 'navi/' + kind : 'navi/veliero';
   if (!imgs.has(key)) return false;
-  // finché manca l'illustrazione del suo tipo, la nave usa il veliero in scala, con un contrassegno
-  s *= own ? 1 : SHIP_SCALE[kind];
+  // tutte le illustrazioni hanno la stessa tela: la scala dà a ogni nave la sua stazza
+  // (finché manca l'illustrazione del suo tipo, si usa il veliero)
+  s *= SHIP_SCALE[kind];
   const col = companyColor(u.own) ?? '#1f7368', hasMask = imgs.has(key + '_maschera');
   const im = hasMask ? tinted(key, col)! : get(key)!;
   const face = faceOf(u.id), wy = y + s * .28;
