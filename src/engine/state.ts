@@ -110,7 +110,7 @@ export const sellP = (g: Good) => Math.max(5, Math.round(S.market[g]));
 export const cmp = (): CompanyRel => S.cmp ?? (S.cmp = { dep: 0, ten: 0 });
 /** Parti del ricarico della Compagnia sugli acquisti, in punti percentuali. */
 export function markupParts(who: Owner = 'p') {
-  const time = Math.min(70, Math.floor(S.turn / 10) * 3.5);
+  const time = Math.min(70, Math.round(Math.floor(S.turn / 10) * 3.5));
   if (who !== 'p') return { base: 30, time, dep: 0, ten: 0 };
   const c = cmp();
   return { base: 30, time, dep: Math.round(c.dep), ten: Math.round(c.ten / 4) };
