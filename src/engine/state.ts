@@ -56,6 +56,8 @@ export interface GameState {
   diff?: number;
   /** rapporti con la Compagnia (assenti nei salvataggi più vecchi) */
   cmp?: CompanyRel;
+  /** autogoverno dichiarato: turno, ondate già partite e totali, prossima partenza */
+  indep?: { since: number; sent: number; waves: number; next: number } | null;
 }
 
 export let S: GameState = null as unknown as GameState;
@@ -82,6 +84,7 @@ export const shipAt = (c: number, r: number) => mapUnitsAt(c, r).find(u => u.typ
 export function unitName(u: Unit) {
   if (u.type === 'nave') return (u.ship ? SHIPS[u.ship].n : 'Nave') + ' ' + u.name;
   if (u.type === 'guerriero') return 'Guerrieri delle Maree';
+  if (u.own === 'c' && u.type === 'colono') return u.mounted ? 'Dragoni della Compagnia' : 'Fanteria della Compagnia';
   const sk = u.skill ? SKILL[u.skill].n : '';
   let n = u.armed ? 'Milizia' + (sk ? ' (' + sk.toLowerCase() + ')' : '') : (sk ? (MASTERS.includes(u.skill!) ? sk : sk + ' esperto') : 'Colono');
   if (u.mounted) n += ' a cavallo';

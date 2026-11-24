@@ -14,7 +14,7 @@ export function canEnter(u: Unit, c: number, r: number, final: boolean): boolean
   const t = T(c, r);
   if (!t.seen && u.own === 'p') return true;
   const water = TERR[t.t].water;
-  if (u.type === 'nave') { const col = colonyAt(c, r); if (col && col.own !== u.own) return false; return !!(water || col || (t.t === 'emporio' && shipDef(u).emporio)); }
+  if (u.type === 'nave') { const col = colonyAt(c, r); if (col && col.own !== u.own) return false; return !!(water || col || (t.t === 'emporio' && shipDef(u).emporio && !(u.own === 'p' && S.indep))); }
   if (water) {
     if (u.type !== 'colono' || !final) return false;
     const s = shipsAt(c, r, u.own).find(x => !boardBlock(u, x));

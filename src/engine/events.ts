@@ -14,7 +14,7 @@ export type GameEvent =
   | { type: 'blocked'; id: number }
   | { type: 'treasureMap'; c: number; r: number }
   | { type: 'taxOffer'; tax: number }
-  | { type: 'gameOver'; result: 'win' | 'lose'; by?: Owner | '' };
+  | { type: 'gameOver'; result: 'win' | 'lose'; by?: Owner | ''; how?: 'charter' | 'indep' };
 
 type Listener = (e: GameEvent) => void;
 const listeners: Listener[] = [];

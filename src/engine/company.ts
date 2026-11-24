@@ -1,5 +1,8 @@
 // La Compagnia delle Rotte: decima, ricarico sugli acquisti, tensione e ritorsioni.
-import { S, cmp, effTax, log } from './state';
+import { S, cmp, effTax, log, isEmporio, passengers } from './state';
+import { TERR } from './data';
+import { nbrs, dist } from './hex';
+import { T } from './state';
 import { emit } from './events';
 
 export const TAX_EVERY = 12, TAX_STEP = 3, TAX_MAX = 35;
@@ -41,9 +44,41 @@ export function payTribute(): string | null {
 }
 export const recruitBanned = () => (cmp().noRecruit || 0) > S.turn;
 
+// ======================= AUTOGOVERNO =======================
+export const INDEP_AUTO = 200, INDEP_TEN = 40;
+/** Ondate della spedizione punitiva per livello di difficoltà. */
+export const WAVES = [2, 3, 4];
+export const WAVE_EVERY = 9;
+/** Perché non si può ancora dichiarare l'autogoverno, o null se si può. */
+export function indepBlock(): string | null {
+  if (S.indep) return 'L’autogoverno è già stato dichiarato.';
+  if (S.auto < INDEP_AUTO) return 'Serve almeno ' + INDEP_AUTO + ' di autonomia.';
+  if (cmp().ten < INDEP_TEN) return 'La rottura non è ancora matura: servono rapporti almeno tesi (tensione ' + INDEP_TEN + ').';
+  if (!S.colonies.some(o => o.own === 'p' && o.b.consiglio)) return 'Serve una Sala del Consiglio.';
+  return null;
+}
+/** Le colonie si dichiarano autonome: l'Emporio chiude e la Compagnia prepara una spedizione punitiva. */
+export function declareIndependence(): string | null {
+  const why = indepBlock(); if (why) return why;
+  const waves = WAVES[S.diff ?? 1] ?? 3;
+  S.indep = { since: S.turn, sent: 0, waves, next: S.turn + 3 };
+  const c = cmp(); c.offer = null; c.seize = 0; c.noRecruit = 0;
+  // le navi all'Emporio vengono cacciate verso la colonia costiera più vicina
+  for (const s of S.units.filter(u => u.own === 'p' && u.type === 'nave' && isEmporio(u.c, u.r))) {
+    const port = S.colonies.filter(o => o.own === 'p' && nbrs(o.c, o.r).some(([a, b]) => TERR[T(a, b).t].water)).sort((a, b) => dist(a.c, a.r, s.c, s.r) - dist(b.c, b.r, s.c, s.r))[0];
+    const spot = port ? [port.c, port.r] : nbrs(s.c, s.r).find(([a, b]) => TERR[T(a, b).t].water);
+    if (!spot) continue;
+    s.c = spot[0]; s.r = spot[1]; s.path = null;
+    for (const p of passengers(s)) { p.c = s.c; p.r = s.r; }
+  }
+  log('Le colonie dichiarano l’autogoverno! La Compagnia chiude l’Emporio e prepara una spedizione punitiva: ' + waves + ' ondate di vascelli e soldati.');
+  return null;
+}
+
 /** A fine turno: proposta della decima, dipendenza che cala, tensione e ritorsioni. */
 export function companyTurn() {
   const c = cmp();
+  if (S.indep) return; // dopo la dichiarazione non ci sono più decime né ritorsioni, ma la guerra
   // una proposta lasciata senza risposta vale come accettata
   if (c.offer && S.turn > c.offer.turn) acceptTax();
   if (S.turn % TAX_EVERY === 0 && S.taxBase < TAX_MAX) {

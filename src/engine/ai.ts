@@ -8,7 +8,7 @@ import { findPath, advance } from './movement';
 import { aiSell, aiBuy, aiRecruit, aiRecruitPrice } from './market';
 import { coursesFor, setCourse, schoolLevel } from './school';
 import { foreignAt, navalTarget, odds, resolveAttack } from './combat';
-import { acceptTax, protestTax, canProtest, payTribute, tributeCost } from './company';
+import { acceptTax, protestTax, canProtest, payTribute, tributeCost, indepBlock, declareIndependence, WAVE_EVERY } from './company';
 
 export function seedRivals() {
   const [ex, ey] = S.emporio, placed: Pt[] = [];
@@ -159,7 +159,7 @@ function aiColony(col: Colony, F: Faction, trade = false) {
     else if (trade) { const cost = Math.ceil(50 / 100 * buyP('assi')); if (F.gold >= cost) { F.gold -= cost; col.store.assi = (col.store.assi || 0) + 50; } }
   }
   const ownedWater = nbrs(col.c, col.r).filter(([a, b]) => T(a, b).owner === col.id && TERR[T(a, b).t].water).length;
-  const threatened = !!F.war || S.villages.some(v => dist(v.c, v.r, col.c, col.r) <= 5 && (v.ten[col.own as Company] || 0) > 45)
+  const threatened = !!F.war || (col.own === 'p' && botPrep) || S.villages.some(v => dist(v.c, v.r, col.c, col.r) <= 5 && (v.ten[col.own as Company] || 0) > 45)
     || S.colonies.some(o => o.own !== col.own && dist(o.c, o.r, col.c, col.r) <= 6);
   const nearCap = (['legno', 'assi', 'minerale', 'fibra', 'attrezzi', 'tessuti'] as Good[]).some(g => (col.store[g] || 0) >= capOf(col) - 15);
   const wanted: BuildingKey[] = ['consiglio'];
@@ -199,7 +199,8 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   const defs = mapUnitsAt(col.c, col.r).filter(u => u.own === col.own && u.armed).length;
   // il giocatore automatico, come un giocatore vero, compra all'Emporio gli attrezzi per una milizia
   if (trade && !defs && ws.length >= 3 && (col.store.attrezzi || 0) < 50) { const cost = Math.ceil(.5 * buyP('attrezzi')); if (F.gold >= cost + 100) { F.gold -= cost; col.store.attrezzi = (col.store.attrezzi || 0) + 50; } }
-  if (!defs || (F.war && defs < 2) || (F.war && defs < 3 && ws.length >= 6)) {
+  const warLike = !!F.war || (col.own === 'p' && botPrep);
+  if (!defs || (warLike && defs < 2) || (warLike && defs < 3 && ws.length >= 6)) {
     if ((col.store.attrezzi || 0) < 50 && F.gold >= 200 && (F.war || !hasShip(col.own as Company))) { F.gold -= 180; aiStats.sMil += 180; col.store.attrezzi = (col.store.attrezzi || 0) + 50; }
     if (col.store.attrezzi >= 50 && ws.length >= 3) {
       const w = ws.find(u => u.skill === 'veterano') || ws.find(u => !u.skill && !isStudent(u)) || ws.filter(u => !isStudent(u)).pop() || ws[ws.length - 1];
@@ -212,7 +213,7 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   }
 }
 function aiGo(u: Unit, c: number, r: number) { u.path = findPath(u, c, r); if (u.path) advance(u); return !!u.path || (u.c === c && u.r === r); }
-function aiUnit(u: Unit, f: Company, F: Faction) {
+function aiUnit(u: Unit, f: Company | 'c', F: Faction) {
   if (!S.units.includes(u) || u.task) return;
   if (u.voyage) {
     if (S.turn < u.voyage.eta) return;
@@ -231,12 +232,13 @@ function aiUnit(u: Unit, f: Company, F: Faction) {
   }
   if (u.armed) {
     const home = colonyAt(u.c, u.r), defsHere = home && home.own === f ? mapUnitsAt(u.c, u.r).filter(x => x.own === f && x.armed).length : 0;
-    if (F.war && (u.raid || defsHere > 1)) {
-      const tgt = S.colonies.filter(o => o.own === 'p').map(o => [o, dist(o.c, o.r, u.c, u.r)] as const).filter(x => x[1] <= 30).sort((a, b) => a[1] - b[1])[0];
+    if (F.war && (u.raid || defsHere > 1 || (f === 'c' && !(home && home.own === 'c')))) {
+      const foe = f === 'p' ? 'c' : 'p'; // il giocatore automatico in guerra d'autogoverno attacca la Compagnia
+      const tgt = S.colonies.filter(o => o.own === foe).map(o => [o, dist(o.c, o.r, u.c, u.r)] as const).filter(x => x[1] <= 30).sort((a, b) => a[1] - b[1])[0];
       if (tgt) {
         u.raid = 1; if (aiGo(u, tgt[0].c, tgt[0].r)) return;
         if (defsHere > 1 && Math.random() < .06) {
-          const o = S.colonies.filter(x => x.own === 'p').sort((a, b) => dist(a.c, a.r, u.c, u.r) - dist(b.c, b.r, u.c, u.r))[0];
+          const o = S.colonies.filter(x => x.own === foe).sort((a, b) => dist(a.c, a.r, u.c, u.r) - dist(b.c, b.r, u.c, u.r))[0];
           u.voyage = { col: o.id, eta: S.turn + 2 + Math.ceil(dist(o.c, o.r, u.c, u.r) / 6) }; u.aboard = -1; u.path = null; return;
         }
       }
@@ -245,7 +247,7 @@ function aiUnit(u: Unit, f: Company, F: Faction) {
     if (!home || home.own !== f) { const o = nearestOwn(u, f); if (o) aiGo(u, o.c, o.r); }
     return;
   }
-  if (aiSpecialistUnit(u, f)) return;
+  if (f === 'c' || aiSpecialistUnit(u, f)) return;
   const here = colonyAt(u.c, u.r);
   if (here && here.own === f) { const j = bestJob(here, u); if (j) { u.inColony = here.id; u.job = j; } return; }
   const o = nearestOwn(u, f);
@@ -289,13 +291,76 @@ export function rivalsTurn() {
   }
 }
 /** Solo per il banco di prova: la compagnia del giocatore guidata con le stesse regole dell'IA. */
-export function botTurn() {
+// ======================= LA SPEDIZIONE PUNITIVA DELLA COMPAGNIA =======================
+const CF: Faction = { gold: 0, auto: 0, rel: 0, war: 1 };
+const ORD = ['prima', 'seconda', 'terza', 'quarta', 'quinta'];
+/** La colonia che la Compagnia vuole riprendere: la più popolosa. */
+const mainTarget = () => S.colonies.filter(o => o.own === 'p').sort((a, b) => colWorkers(b).length - colWorkers(a).length)[0];
+function launchWave(i: number, last: boolean) {
+  const tgt = mainTarget(); if (!tgt) return;
+  const D = S.diff ?? 1, [ex, ey] = S.emporio;
+  const ships = D === 0 && i > 0 ? 0 : last && D === 2 ? 2 : 1;
+  const water = nbrs(ex, ey).filter(([a, b]) => TERR[T(a, b).t].water);
+  for (let k = 0; k < ships && water.length; k++) { const [a, b] = water[k % water.length]; const s = addUnit('nave', a, b, null, 'c', 'vascello'); s.mp = 0; }
+  const n = 2 + i;
+  for (let k = 0; k < n; k++) {
+    const u = addUnit('colono', ex, ey, 'veterano', 'c'); u.armed = 1; u.raid = 1; u.mp = 0;
+    if (i >= 1 && k % 2 === 0) u.mounted = 1;
+    u.aboard = -1; u.voyage = { col: tgt.id, eta: S.turn + 3 + Math.ceil(dist(tgt.c, tgt.r, ex, ey) / 6) };
+  }
+  log('Dall’Emporio salpa la ' + (ORD[i] ?? (i + 1) + 'ª') + ' ondata della spedizione: ' + n + ' soldati' + (ships ? ' e ' + ships + (ships > 1 ? ' vascelli' : ' vascello') : '') + ', diretti a ' + tgt.name + '.', tgt.c, tgt.r);
+}
+/** I soldati in viaggio sbarcano accanto alla colonia bersaglio (o a un'altra delle vostre, se quella è caduta). */
+function landTroops(u: Unit, landed: Set<number>) {
+  if (S.turn < u.voyage!.eta) return;
+  const first = C(u.voyage!.col);
+  const order = [first, ...S.colonies.filter(o => o !== first)].filter((o): o is Colony => !!o && o.own === 'p');
+  for (const o of order) {
+    const spot = nbrs(o.c, o.r).find(([a, b]) => !TERR[T(a, b).t].water && T(a, b).t !== 'emporio' && !villageAt(a, b) && !foreignAt(a, b, 'c'));
+    if (!spot) continue;
+    u.voyage = null; u.aboard = 0; u.c = spot[0]; u.r = spot[1]; u.mp = 0; u.raid = 1; u.wait = 0;
+    if (!landed.has(o.id)) { landed.add(o.id); log('Le truppe della Compagnia sbarcano vicino a ' + o.name + '!', spot[0], spot[1]); }
+    return;
+  }
+}
+/** Il turno della Compagnia in guerra: nuove ondate, sbarchi, assalti e cannonate. */
+export function expeditionTurn() {
+  const X = S.indep; if (!X) return;
+  if (X.sent < X.waves && S.turn >= X.next) { launchWave(X.sent, X.sent === X.waves - 1); X.sent++; X.next = S.turn + WAVE_EVERY; }
+  const landed = new Set<number>();
+  for (const u of S.units.filter(x => x.own === 'c' && !x.inColony && !x.mission)) {
+    if (!S.units.includes(u)) continue;
+    // i soldati che hanno perso le armi si ritirano
+    if (u.type === 'colono' && !u.armed && !u.voyage) { killUnit(u); continue; }
+    if (u.voyage) { landTroops(u, landed); continue; }
+    if (u.aboard) continue;
+    u.mp = maxMP(u);
+    if (u.type === 'nave') { if (!u.dmg) aiWarship(u, 'c', CF); continue; }
+    const before = u.c * 1000 + u.r;
+    aiUnit(u, 'c', CF);
+    // bloccati lontano dalle vostre colonie (per esempio su un'altra isola): si reimbarcano
+    const here = colonyAt(u.c, u.r), nearP = S.colonies.some(o => o.own === 'p' && dist(o.c, o.r, u.c, u.r) <= 1);
+    if (S.units.includes(u) && !nearP && !(here && here.own === 'c') && before === u.c * 1000 + u.r) {
+      u.wait = (u.wait || 0) + 1;
+      const tgt = mainTarget();
+      if (u.wait >= 3 && tgt) { u.wait = 0; u.aboard = -1; u.path = null; u.voyage = { col: tgt.id, eta: S.turn + 3 }; }
+    }
+  }
+}
+
+/** Il giocatore automatico che punta all'autogoverno si prepara: milizie in ogni colonia e palizzate. */
+let botPrep = false;
+export function botTurn(opt: { indep?: boolean } = {}) {
+  botPrep = !!opt.indep && S.auto >= 120 && !S.indep;
+  const mine = S.colonies.filter(o => o.own === 'p'), armed = S.units.filter(u => u.own === 'p' && u.armed).length;
+  if (opt.indep && !indepBlock() && (armed >= mine.length * 2 || S.auto >= 330)) declareIndependence();
   // il giocatore automatico protesta contro gli aumenti finché la tensione è bassa, poi accetta
   const c = cmp();
-  if (c.offer) { if (c.ten < 25 && canProtest()) protestTax(); else acceptTax(); }
-  if (c.ten >= 50 && S.gold >= tributeCost() + 300) payTribute();
-  const F: Faction = { get gold() { return S.gold; }, set gold(v: number) { S.gold = v; }, auto: 0, rel: 100, war: 0 };
-  runCompany('p', F, true);
+  // chi punta all'autogoverno protesta sempre, per arrivare alla rottura
+  if (c.offer) { if ((opt.indep || c.ten < 25) && canProtest()) protestTax(); else acceptTax(); }
+  if (!opt.indep && c.ten >= 50 && S.gold >= tributeCost() + 300) payTribute();
+  const F: Faction = { get gold() { return S.gold; }, set gold(v: number) { S.gold = v; }, auto: 0, rel: 100, war: S.indep ? 1 : 0 };
+  runCompany('p', F, !S.indep);
 }
 
 // ======================= NAVE: COMMERCIO E RECLUTE =======================
@@ -439,7 +504,7 @@ function aiYard(col: Colony, F: Faction) {
  * Il vascello dell'IA: in pace resta in porto; in guerra caccia le vostre navi e bombarda le colonie sulla costa,
  * se le probabilità sono buone. Danneggiato, ripara da solo nel porto.
  */
-function aiWarship(u: Unit, f: Company, F: Faction) {
+function aiWarship(u: Unit, f: Company | 'c', F: Faction) {
   const home = S.colonies.filter(o => o.own === f && hasDock(o)).sort((a, b) => dist(a.c, a.r, u.c, u.r) - dist(b.c, b.r, u.c, u.r))[0];
   if (!F.war) { if (home && (u.c !== home.c || u.r !== home.r)) aiGo(u, home.c, home.r); return; }
   type Tgt = { c: number; r: number; d: number };
@@ -466,7 +531,7 @@ function aiWarship(u: Unit, f: Company, F: Faction) {
 const isStudent = (u: Unit) => !!u.course && !!u.job && u.job.k === 'b' && u.job.b === 'scuola';
 function threatenedCol(col: Colony) {
   const f = col.own as Company;
-  return (f !== 'p' && !!S.fac[f].war) || S.villages.some(v => dist(v.c, v.r, col.c, col.r) <= 5 && (v.ten[f] || 0) > 45);
+  return (f !== 'p' && !!S.fac[f].war) || (f === 'p' && (!!S.indep || botPrep)) || S.villages.some(v => dist(v.c, v.r, col.c, col.r) <= 5 && (v.ten[f] || 0) > 45);
 }
 /** Sceglie il corso utile per questo colono, o null se conviene che resti al suo lavoro. */
 function chooseCourse(col: Colony, u: Unit, cs: SkillKey[]): SkillKey | null {

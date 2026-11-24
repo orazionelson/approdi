@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { newGame, endTurn, serialize, deserialize } from '../src/engine/game';
 import { genMap } from '../src/engine/mapgen';
-import { S, T, colWorkers, passengers, addUnit, colonyAt } from '../src/engine/state';
+import { S, T, colWorkers, passengers, addUnit, colonyAt, killUnit } from '../src/engine/state';
 import { TERR, W, H, GOODS, RIVALS } from '../src/engine/data';
 import { nbrs, dist, ndir } from '../src/engine/hex';
 import { findPath, advance } from '../src/engine/movement';
@@ -519,3 +519,52 @@ describe('la Compagnia delle Rotte', () => {
     expect(TEN_RECRUIT).toBeLessThan(90);
   });
 });
+
+import { declareIndependence, indepBlock, WAVES } from '../src/engine/company';
+import { expeditionTurn } from '../src/engine/ai';
+describe('autogoverno', () => {
+  it('si dichiara solo con autonomia, tensione e Consiglio; poi l’Emporio chiude', () => {
+    const { col } = port();
+    expect(indepBlock()).toMatch(/autonomia/);
+    S.auto = 250;
+    expect(indepBlock()).toMatch(/tesi/);
+    cmp().ten = 50;
+    expect(indepBlock()).toMatch(/Consiglio/);
+    col.b.consiglio = 1;
+    const ship = S.units.find(u => u.type === 'nave' && u.own === 'p')!;
+    ship.c = S.emporio[0]; ship.r = S.emporio[1];
+    expect(declareIndependence()).toBeNull();
+    expect(isEmporioTile(ship)).toBe(false);
+    expect(canEnter(ship, S.emporio[0], S.emporio[1], true)).toBe(false);
+    expect(buy(ship, 'assi', 100)).toMatch(/chiuso/);
+    expect(S.indep!.waves).toBe(WAVES[1]);
+  });
+  it('le ondate partono, sbarcano e attaccano; senza più soldati della Compagnia si vince', () => {
+    const { col } = port();
+    S.auto = 250; cmp().ten = 50; col.b.consiglio = 1;
+    expect(declareIndependence()).toBeNull();
+    let landed = false;
+    for (let i = 0; i < 40 && !S.over; i++) {
+      endTurn();
+      if (S.units.some(u => u.own === 'c' && u.type === 'colono' && !u.aboard)) landed = true;
+      expect(col.own).toBe('p');
+      // la difesa è simulata: le truppe appena sbarcate vengono respinte, e alla fine anche i vascelli
+      for (const u of S.units.filter(x => x.own === 'c' && x.type === 'colono' && !x.aboard)) killUnit(u);
+      if (S.indep!.sent >= S.indep!.waves && !S.units.some(x => x.own === 'c' && x.aboard)) for (const u of S.units.filter(x => x.own === 'c')) killUnit(u);
+    }
+    expect(landed).toBe(true);
+    expect(S.over).toBe(1);
+    expect(S.won).toBe(1);
+  });
+  it('se la Compagnia riprende tutte le colonie la partita è persa', () => {
+    const { col } = port();
+    S.auto = 250; cmp().ten = 50; col.b.consiglio = 1;
+    declareIndependence();
+    col.own = 'c';
+    endTurn();
+    expect(S.over).toBe(1);
+    expect(S.won).toBe(0);
+    void expeditionTurn;
+  });
+});
+const isEmporioTile = (u: { c: number; r: number }) => u.c === S.emporio[0] && u.r === S.emporio[1];

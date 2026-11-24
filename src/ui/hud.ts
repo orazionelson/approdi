@@ -1,5 +1,5 @@
 // Barra superiore, pannello laterale, registro, avvisi.
-import { GOAL, GROW, GOODS, GN, GC, SKILL, BLD, TERR, RES, RIVALS, FACT, mood } from '../engine/data';
+import { GOAL, GROW, GOODS, GN, GC, SKILL, BLD, TERR, RES, RIVALS, FACT, mood, isRival } from '../engine/data';
 import type { Good } from '../engine/data';
 import { idx } from '../engine/hex';
 import {
@@ -51,8 +51,9 @@ export function renderTop() {
   $('stats').innerHTML = `<div class="stat"><small>Turno</small><b>${S.turn}</b></div>
   <div class="stat"><small>Oro</small><b style="color:var(--brass)">${S.gold}</b></div>
   <div class="stat"><small>Autonomia</small><b>${S.auto} / ${GOAL}</b><div class="prog"><i style="width:${pct}%"></i></div></div>
-  <div class="stat hide-s"><small>Decima</small><b>${effTax()}%</b></div>
-  <div class="stat hide-s" title="Ricarico della Compagnia sugli acquisti all’Emporio"><small>Ricarico</small><b class="${cmp().ten >= TEN_INSPECT ? 'neg' : ''}">${markup()}%</b></div>
+  ${S.indep ? `<div class="stat hide-s" title="Guerra d’autogoverno"><small>Spedizione</small><b class="neg">ondata ${S.indep.sent}/${S.indep.waves} · ${S.units.filter(u => u.own === 'c' && u.type === 'colono').length} soldati</b></div>`
+    : `<div class="stat hide-s"><small>Decima</small><b>${effTax()}%</b></div>
+  <div class="stat hide-s" title="Ricarico della Compagnia sugli acquisti all’Emporio"><small>Ricarico</small><b class="${cmp().ten >= TEN_INSPECT ? 'neg' : ''}">${markup()}%</b></div>`}
   <div class="stat hide-s"><small>Rivale in testa</small><b>${lead} / ${GOAL}</b></div>`;
 }
 
@@ -104,7 +105,7 @@ function unitPanel(su: NonNullable<ReturnType<typeof selUnit>>) {
     if (col) h += `<button class="btn primary" data-act="opencol" data-id="${col.id}">Apri ${esc(col.name)}</button>`;
     h += `<button class="btn" data-act="skip">Riposa <kbd>S</kbd></button>`;
     if (su.path) h += `<button class="btn" data-act="cancelpath">Annulla rotta</button>`;
-    if (!isEmporio(su.c, su.r) && D.emporio) h += `<button class="btn" data-act="toemp">Rotta per l’Emporio</button>`;
+    if (!isEmporio(su.c, su.r) && D.emporio && !S.indep) h += `<button class="btn" data-act="toemp">Rotta per l’Emporio</button>`;
     h += '</div>';
     h += `<div class="label">Stive ${holdsUsed(su)} / ${holdsOf(su)}${D.goods ? '' : ' · solo milizie'}</div>`;
     if (pas.length) { h += '<div class="row" style="margin-top:0">'; for (const u of pas) h += `<button class="chip" data-act="sel" data-id="${u.id}"><span class="dot" style="border-color:${dotColor(u.skill)}"></span>${esc(unitName(u))}</button>`; h += '</div>'; }
@@ -142,7 +143,7 @@ export function renderPanel() {
     if (!t.seen) h += `<h2>Zona inesplorata</h2><div class="sub">Manda una nave o un colono a scoprirla.</div>`;
     else {
       const v = villageAt(c, r), fc = colonyAt(c, r), fu = vis[idx(c, r)] ? mapUnitsAt(c, r).filter(u => u.own !== 'p') : [];
-      if (fc) h += `<h2>${esc(fc.name)}</h2><div class="sub" style="color:${FACT[fc.own].col}">Colonia di ${FACT[fc.own].n}${fc.own !== 'p' && fc.own !== 'n' && S.fac[fc.own].war ? ' · in guerra' : ''}</div><div class="kv"><span>Coloni</span><span>${colWorkers(fc).length}</span><span>Difesa stimata</span><span>${defenseOf({ k: 'col', col: fc }).str}</span></div>`;
+      if (fc) h += `<h2>${esc(fc.name)}</h2><div class="sub" style="color:${FACT[fc.own].col}">Colonia di ${FACT[fc.own].n}${isRival(fc.own) && S.fac[fc.own].war ? ' · in guerra' : fc.own === 'c' ? ' · in guerra' : ''}</div><div class="kv"><span>Coloni</span><span>${colWorkers(fc).length}</span><span>Difesa stimata</span><span>${defenseOf({ k: 'col', col: fc }).str}</span></div>`;
       if (fu.length) h += `<div class="label">Unità</div><div class="kv">${fu.map(u => `<span>${esc(unitName(u))}</span><span>${u.type === 'nave' ? 'difesa' : 'forza'} ${unitStr(u)}</span>`).join('')}</div>`;
       if (fc) { /* già descritta */ }
       else if (isEmporio(c, r)) h += `<h2>Emporio della Compagnia</h2><div class="sub">Qui la nave vende le merci, compra provviste e recluta coloni.</div>`;

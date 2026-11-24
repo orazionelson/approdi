@@ -37,7 +37,8 @@ on(e => {
       if (/vi dichiara guerra|Avete dichiarato guerra/.test(m)) play('war');
       else if (/Ritrovato un tesoro|si trovano \d+ monete/.test(m)) play('treasure');
       else if (/villaggio di|Popolo delle Maree|anziani/.test(m)) play('village');
-      else if (/marciano verso|sbarca milizie/.test(m)) play('war', .6);
+      else if (/marciano verso|sbarca milizie|ondata della spedizione|truppe della Compagnia sbarcano/.test(m)) play('war', .6);
+      else if (/dichiarano l’autogoverno/.test(m)) play('war');
       break;
     }
     case 'moved': {
@@ -99,7 +100,7 @@ on(e => {
     case 'blocked': if (selUnit()?.id === e.id) toast('Percorso bloccato.'); break;
     case 'taxOffer': if (!S.over) { play('open'); setTimeout(() => { if (!S.over && ui.modal !== 'win' && ui.modal !== 'lose') openModal('tax'); }, 300); } break;
     case 'treasureMap': play('treasure'); toast('Mappa del tesoro: il punto è segnato sulla carta (tocca il messaggio nel registro).'); break;
-    case 'gameOver': play(e.result === 'win' ? 'win' : 'lose'); openModal(e.result === 'win' ? 'win' : 'lose', e.by ?? ''); break;
+    case 'gameOver': play(e.result === 'win' ? 'win' : 'lose'); openModal(e.result === 'win' ? 'win' : 'lose', e.result === 'win' ? e.how ?? 'charter' : e.by ?? ''); break;
   }
 });
 

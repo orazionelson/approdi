@@ -6,7 +6,7 @@ import { S, cmp, sellP, buyP, effTax, roomFor, holdsUsed, holdsOf, colonistPrice
 
 export function sell(ship: Unit, g: Good, amount: number) {
   const amt = Math.min(amount, ship.cargo?.[g] || 0);
-  if (amt <= 0) return;
+  if (amt <= 0 || S.indep) return;
   let gain = Math.round(amt / 100 * sellP(g) * (1 - effTax() / 100));
   const c = cmp();
   if (c.seize) { const kept = Math.round(gain / 2); c.seize = 0; log('Sequestro della Compagnia: trattenute ' + kept + ' monete sulla vendita.'); gain -= kept; }
@@ -16,6 +16,7 @@ export function sell(ship: Unit, g: Good, amount: number) {
   log('Venduti ' + amt + ' ' + GN[g].toLowerCase() + ' per ' + gain + ' monete (decima ' + effTax() + '%).');
 }
 export function buy(ship: Unit, g: Good, amount: number): string | null {
+  if (S.indep) return 'L’Emporio è chiuso: siete in guerra con la Compagnia.';
   const p = buyP(g);
   const amt = Math.min(amount, roomFor(ship, g), Math.floor(S.gold * 100 / p));
   if (amt <= 0) return 'Oro o spazio in stiva insufficiente.';
@@ -28,6 +29,7 @@ export function buy(ship: Unit, g: Good, amount: number): string | null {
 }
 export function recruit(ship: Unit, skill: SkillKey | null): string | null {
   const price = skill ? expertPrice() : colonistPrice();
+  if (S.indep) return 'L’Emporio è chiuso: siete in guerra con la Compagnia.';
   if (recruitBanned()) return 'La Compagnia ha sospeso le reclute fino al turno ' + cmp().noRecruit + '.';
   if (S.gold < price) return 'Oro insufficiente.';
   if (holdsUsed(ship) >= holdsOf(ship)) return 'Stive piene.';

@@ -101,7 +101,7 @@ export function makeColony(own: Owner, c: number, r: number): Colony {
   S.colonies.push(col);
   for (const [a, b] of nbrs(c, r)) { const t = T(a, b); if (!t.owner && t.t !== 'emporio' && !villageAt(a, b)) t.owner = col.id; }
   T(c, r).owner = col.id;
-  if (own !== 'n') for (const v of S.villages) { const d = dist(v.c, v.r, c, r); if (d <= 4) v.ten[own] = Math.min(100, (v.ten[own] || 0) + (5 - d) * 6); }
+  if (own !== 'n' && own !== 'c') for (const v of S.villages) { const d = dist(v.c, v.r, c, r); if (d <= 4) v.ten[own] = Math.min(100, (v.ten[own] || 0) + (5 - d) * 6); }
   if (own === 'p') for (const f of RIVALS) if (S.colonies.some(o => o.own === f && dist(o.c, o.r, c, r) <= 5)) S.fac[f].rel -= 12;
   return col;
 }

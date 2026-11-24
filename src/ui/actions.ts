@@ -1,7 +1,7 @@
 // Comandi del giocatore: pulsanti, tasti, tocchi sulla mappa.
 import type { Good, Rival, SkillKey, BuildingKey, ShipKind } from '../engine/data';
 import { S, T, U, C, colWorkers, colonyAt, myUnitsAt, isEmporio, unitName, log, type Unit } from '../engine/state';
-import { TERR } from '../engine/data';
+import { TERR, isRival } from '../engine/data';
 import { endTurn, movable, newGame, serialize, deserialize } from '../engine/game';
 import { orderMove, findPath } from '../engine/movement';
 import { startFounding, cancelFounding, joinColony, assignJob, setJobGood, leaveColony, boardShip, armUnit, disarmUnit, mountUnit, dismountUnit, build, loadCargo, unloadCargo, orderShip } from '../engine/colony';
@@ -13,7 +13,7 @@ import { inb } from '../engine/hex';
 import { setCourse } from '../engine/school';
 import { animateScene } from './scene';
 import { startDrain } from '../engine/missions';
-import { acceptTax, protestTax, payTribute } from '../engine/company';
+import { acceptTax, protestTax, payTribute, declareIndependence } from '../engine/company';
 import { play, audio, setMusic, setSfx, unlockAudio } from '../audio/sound';
 import { settings, setSeaAnim } from '../render/terrain';
 import { ui, selUnit, portShip } from './state';
@@ -183,12 +183,14 @@ export function initActions() {
       case 'peace': { const err = makePeace(el.dataset.f as Rival); if (err) toast(err); refresh(); break; }
       case 'taxok': acceptTax(); play('coin'); if (ui.modal === 'tax') closeModal(); refresh(); renderLog(); break;
       case 'taxno': { const err = protestTax(); if (err) toast(err); else { play('war', .4); if (ui.modal === 'tax') closeModal(); } refresh(); renderLog(); break; }
+      case 'indep': openModal('indep'); break;
+      case 'doindep': { const err = declareIndependence(); if (err) toast(err); else { play('war'); closeModal(); } refresh(); renderLog(); break; }
       case 'tribute': { const err = payTribute(); if (err) toast(err); else play('coin'); refresh(); renderLog(); break; }
       case 'gift': { const err = giftVillage(el.dataset.v!); if (err) toast(err); refresh(); break; }
       case 'doattack': {
         const p = ui.pending, u = p ? U(p.uid) : undefined, f = p && u ? navalTarget(u, p.c, p.r) ?? foreignAt(p.c, p.r, 'p') : null;
         closeModal();
-        if (u && f && u.mp > 0) { const o = ownerOf(f); if (o !== 'n' && o !== 'p' && !S.fac[o].war) declareWar(o); resolveAttack(u, f); updateVis(); }
+        if (u && f && u.mp > 0) { const o = ownerOf(f); if (isRival(o) && !S.fac[o].war) declareWar(o); resolveAttack(u, f); updateVis(); }
         ui.pending = null; refresh(); break;
       }
     }

@@ -1,12 +1,12 @@
 // Ciclo di gioco: nuova partita, fine turno, salvataggi.
-import { GOODS, GOAL, GROW, GN, BASEP, RIVALS, TERR, DIFF } from './data';
+import { GOODS, GOAL, GROW, GN, BASEP, RIVALS, TERR, DIFF, isRival } from './data';
 import { idx } from './hex';
 import type { Good, Rival } from './data';
 import { genMap } from './mapgen';
 import { S, setState, addUnit, killUnit, log, updateVis, maxMP, colWorkers, unitName, type GameState } from './state';
 import { calcColony, bestJob, capOf, completeFoundings, yardTurn, repairTurn } from './colony';
 import { advance } from './movement';
-import { rivalsTurn, seedRivals } from './ai';
+import { rivalsTurn, seedRivals, expeditionTurn } from './ai';
 import { nativesTurn } from './natives';
 import { finishMissions, drainTurn } from './missions';
 import { studyTurn } from './school';
@@ -41,7 +41,7 @@ function produce() {
   for (const col of S.colonies) {
     const r = calcColony(col), mine = col.own === 'p', L = (m: string) => { if (mine) log(m, col.c, col.r); };
     for (const g of GOODS) col.store[g] = (col.store[g] || 0) + r.net[g];
-    if (mine) S.auto += r.auto; else if (col.own !== 'n') { const D = DIFF[S.diff ?? 1]; S.fac[col.own as Rival].auto += r.auto * D.auto; col.store.cibo += D.food; }
+    if (mine) S.auto += r.auto; else if (isRival(col.own)) { const D = DIFF[S.diff ?? 1]; S.fac[col.own as Rival].auto += r.auto * D.auto; col.store.cibo += D.food; }
     if (col.store.cibo < 0) {
       col.store.cibo = 0;
       const ws = colWorkers(col);
@@ -83,12 +83,20 @@ export function endTurn() {
   companyTurn();
   for (const u of S.units) if (u.own !== 'p') u.mp = maxMP(u);
   rivalsTurn();
+  expeditionTurn();
   nativesTurn();
   for (const u of S.units) if (u.own === 'p') u.mp = u.task || u.drain ? 0 : maxMP(u);
   for (const u of S.units) if (u.own === 'p' && u.path && !u.inColony) advance(u);
   updateVis();
   if (!S.over) {
-    if (S.auto >= GOAL && !S.won) { S.won = 1; S.over = 1; emit({ type: 'gameOver', result: 'win' }); }
+    const X = S.indep;
+    // vittoria: tutte le ondate partite, nessun soldato della Compagnia e nessuna colonia in mano sua; i vascelli rimasti si ritirano
+    if (X && X.sent >= X.waves && !S.units.some(u => u.own === 'c' && u.type !== 'nave') && !S.colonies.some(o => o.own === 'c') && S.colonies.some(o => o.own === 'p')) {
+      for (const u of S.units.filter(x => x.own === 'c')) killUnit(u);
+      S.won = 1; S.over = 1; log('La Compagnia delle Rotte rinuncia all’arcipelago: le vostre colonie sono libere!'); emit({ type: 'gameOver', result: 'win', how: 'indep' });
+    }
+    else if (X && !S.colonies.some(o => o.own === 'p')) { S.over = 1; emit({ type: 'gameOver', result: 'lose', by: 'c' }); }
+    else if (!X && S.auto >= GOAL && !S.won) { S.won = 1; S.over = 1; emit({ type: 'gameOver', result: 'win', how: 'charter' }); }
     else {
       const rv = RIVALS.find(f => S.fac[f].auto >= GOAL);
       if (rv) { S.over = 1; emit({ type: 'gameOver', result: 'lose', by: rv }); }

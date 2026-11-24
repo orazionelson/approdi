@@ -103,7 +103,8 @@ export const REPAIR_TURNS = 4;
 export const COLONY_NAMES = ['Primo Approdo', 'Porto Ventoso', 'Cala Grigia', 'Lunafonda', 'Capo Mirto', 'Valsorgente', 'Rocca Salsa', 'Brezzamarina', 'Sette Pini', 'Punta Ambra', 'Riva Lenta', 'Fondoscuro', 'Altopiano', 'Ultima Luce'];
 export const VILLAGE_NAMES = ['Aru', 'Tesse', 'Moharen', 'Ilu', 'Kavet', 'Nunsa', 'Orrè', 'Saluan', 'Teyo', 'Wakami', 'Ebrin', 'Qolo'];
 
-export type Owner = 'p' | 'r1' | 'r2' | 'n';
+/** c = la Compagnia delle Rotte, che scende in campo quando dichiarate l'autogoverno */
+export type Owner = 'p' | 'r1' | 'r2' | 'n' | 'c';
 export type Rival = 'r1' | 'r2';
 export type Company = 'p' | Rival;
 export const FACT: Record<Owner, { n: string; col: string; names?: string[] }> = {
@@ -111,8 +112,10 @@ export const FACT: Record<Owner, { n: string; col: string; names?: string[] }> =
   r1: { n: 'Casa Velmar', col: '#b8432f', names: ['Velmar Nuova', 'Forte Corvo', 'San Rimo', 'Torre Alta', 'Velmar Bassa', 'Pietrafitta', 'Corvara'] },
   r2: { n: 'Lega di Ostro', col: '#6b4fa3', names: ['Ostrabianca', 'Porto Lince', 'Vallombra', 'Capo Sale', 'Ostro Vecchia', 'Gelsomina', 'Lincetta'] },
   n: { n: 'Popolo delle Maree', col: '#8a5a33' },
+  c: { n: 'Compagnia delle Rotte', col: '#c9a227', names: ['Presidio della Compagnia', 'Forte della Compagnia', 'Dogana Reale'] },
 };
 export const RIVALS: Rival[] = ['r1', 'r2'];
+export const isRival = (o: string): o is Rival => o === 'r1' || o === 'r2';
 /**
  * Livelli di difficoltà: aiuti alle compagnie rivali.
  * food = cibo in più per colonia rivale a turno · auto = moltiplicatore dell'autonomia rivale

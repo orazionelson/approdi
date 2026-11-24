@@ -1,8 +1,8 @@
 // Finestre: colonia, Emporio, diplomazia, attacco, aiuto, fine partita.
-import { DIFF, GOAL, GROW, GOODS, GN, TERR, BLD, SKILL, HIRE_KEYS, BASEP, FACT, RIVALS, BUILDING_KEYS, mood } from '../engine/data';
+import { DIFF, GOAL, GROW, GOODS, GN, TERR, BLD, SKILL, HIRE_KEYS, BASEP, FACT, RIVALS, BUILDING_KEYS, mood, isRival } from '../engine/data';
 import { inb, ndir } from '../engine/hex';
 import { S, T, U, C, villageAt, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, boardBlock, roomFor, unitName, colWorkers, effTax, sellP, buyP, colonistPrice, expertPrice, cmp, markup, markupParts, type Unit, type Colony } from '../engine/state';
-import { tenLabel, tributeCost, canProtest, protestCost, recruitBanned, TEN_INSPECT, TEN_RECRUIT, TEN_SEIZE, TAX_MAX } from '../engine/company';
+import { tenLabel, tributeCost, canProtest, protestCost, recruitBanned, indepBlock, TEN_INSPECT, TEN_RECRUIT, TEN_SEIZE, TAX_MAX, INDEP_AUTO, INDEP_TEN, WAVES, WAVE_EVERY } from '../engine/company';
 import { calcColony, centerOut, capOf, workerTileOut, goodsOfTile, bldWorkers, buildBlock, tname } from '../engine/colony';
 import { foreignAt, navalTarget, ownerOf, odds, attackStr, defenseOf, isArmedU, relLabel, PEACE_COST } from '../engine/combat';
 import { ui, portShip, portShips } from './state';
@@ -27,9 +27,10 @@ export function renderModal() {
     case 'diplo': h = diploHTML(); break;
     case 'attack': h = attackHTML(); break;
     case 'tax': h = taxHTML(); break;
+    case 'indep': h = indepHTML(); break;
     case 'new': h = `<div class="dlg narrow"><h1>Nuova partita</h1><p>La partita in corso verrà sostituita. Scegliete la difficoltà:</p><div class="buildlist">${DIFF.map((d, i) => `<div class="buildrow"><div><b>${d.n}</b><small>${d.d}</small></div><button class="btn small ${i === 1 ? 'primary' : ''}" data-act="donew" data-d="${i}">Inizia</button></div>`).join('')}</div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" data-act="close">Annulla</button></div></div>`; break;
-    case 'win': h = `<div class="dlg narrow"><h1>Carta d’Autonomia</h1><p>Al turno ${S.turn} le vostre colonie hanno raccolto ${S.auto} punti di autonomia. La Compagnia delle Rotte riconosce il vostro governo: le terre sono vostre.</p><p class="meta">Coloni: ${S.units.filter(u => u.type === 'colono' && u.own === 'p').length} · Colonie: ${S.colonies.filter(o => o.own === 'p').length} · Oro: ${S.gold}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Continua a giocare</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break;
-    case 'lose': { const by = ui.modalArg as keyof typeof FACT | ''; h = `<div class="dlg narrow"><h1>${by ? 'Carta a ' + FACT[by].n : 'Fine della spedizione'}</h1><p>${by ? FACT[by].n + ' ha raccolto ' + GOAL + ' punti di autonomia prima di voi e ottiene la Carta. La partita è persa.' : 'Non vi restano né coloni né colonie. La partita è persa.'}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Guarda la mappa</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break; }
+    case 'win': h = `<div class="dlg narrow"><h1>${ui.modalArg === 'indep' ? 'Colonie libere' : 'Carta d’Autonomia'}</h1><p>${ui.modalArg === 'indep' ? `Al turno ${S.turn} l’ultima ondata della spedizione è respinta. La Compagnia delle Rotte rinuncia all’arcipelago: le vostre colonie si governano da sole.` : `Al turno ${S.turn} le vostre colonie hanno raccolto ${S.auto} punti di autonomia. La Compagnia delle Rotte riconosce il vostro governo: le terre sono vostre.`}</p><p class="meta">Coloni: ${S.units.filter(u => u.type === 'colono' && u.own === 'p').length} · Colonie: ${S.colonies.filter(o => o.own === 'p').length} · Oro: ${S.gold}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Continua a giocare</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break;
+    case 'lose': { const by = ui.modalArg as keyof typeof FACT | ''; h = `<div class="dlg narrow"><h1>${by === 'c' ? 'La Compagnia riprende le colonie' : by ? 'Carta a ' + FACT[by].n : 'Fine della spedizione'}</h1><p>${by === 'c' ? 'La spedizione punitiva ha riconquistato tutte le vostre colonie. La partita è persa.' : by ? FACT[by].n + ' ha raccolto ' + GOAL + ' punti di autonomia prima di voi e ottiene la Carta. La partita è persa.' : 'Non vi restano né coloni né colonie. La partita è persa.'}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Guarda la mappa</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break; }
   }
   m.innerHTML = h;
   m.classList.toggle('full', ui.modal === 'colony' && ui.colonyView === 'scena');
@@ -118,6 +119,7 @@ function colonyHTML(col: Colony) {
   return h;
 }
 function marketHTML(ship: Unit) {
+  if (S.indep) return `<div class="dlg narrow"><h1>Emporio chiuso</h1><p>Avete dichiarato l’autogoverno: la Compagnia non commercia più con voi. Assi, attrezzi e cavalli vanno prodotti nelle colonie.</p><div style="display:flex;justify-content:flex-end"><button class="btn" data-act="close">Chiudi</button></div></div>`;
   const tax = effTax(), full = holdsUsed(ship) >= holdsOf(ship);
   const c = cmp(), ban = recruitBanned();
   let h = `<div class="dlg"><header><h1>Emporio della Compagnia</h1><span class="meta">Oro ${S.gold} · decima sulle vendite ${tax}% · ricarico sugli acquisti ${markup()}% · stive ${holdsUsed(ship)}/${holdsOf(ship)}</span><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
@@ -148,6 +150,7 @@ function helpHTML(intro: boolean) {
   <p><b>Merci.</b> Legname, minerale e fibra diventano assi, attrezzi e tessuti nelle botteghe. Le assi servono a costruire; tessuti e attrezzi rendono di più all’Emporio. Il magazzino tiene 100 unità per merce: l’eccesso si perde.</p>
   <p><b>Esplorare.</b> I villaggi del Popolo delle Maree insegnano mestieri e fanno doni. Le rovine possono nascondere oro, naufraghi o mappe.</p>
   <p><b>La Compagnia.</b> Ogni 12 turni la Compagnia propone di alzare la decima: potete accettare o presentare una rimostranza dal Consiglio, che la blocca ma fa salire la tensione. Con la tensione alta arrivano ispezioni con multe, la sospensione delle reclute e sequestri sulle vendite; un tributo la abbassa. Gli acquisti all’Emporio costano sempre di più: il ricarico cresce col tempo e con quanto comprate, quindi conviene produrre assi, attrezzi e cavalli nelle colonie.</p>
+  <p><b>Autogoverno.</b> Con almeno ${INDEP_AUTO} di autonomia e rapporti tesi con la Compagnia potete dichiarare l’autogoverno dal pannello Diplomazia, senza aspettare la Carta. L’Emporio chiude e la Compagnia manda ondate di soldati veterani e vascelli: vincete quando l’ultima ondata è respinta, nessun soldato della Compagnia resta a terra e avete ripreso le colonie che vi ha tolto.</p>
   <p><b>Rivali.</b> Casa Velmar e la Lega di Ostro colonizzano le stesse terre e puntano alla stessa Carta: se ci arrivano prima, perdete. Fondare colonie vicino alle loro peggiora i rapporti, fino alla guerra. Dal pannello Diplomazia potete dichiarare guerra o comprare la pace.</p>
   <p><b>Nativi.</b> Ogni colonia vicina a un villaggio ne aumenta la tensione. Oltre la soglia «Irritati» i guerrieri razziano merci o incendiano edifici. I doni (100 oro, dal pannello Diplomazia) calmano gli animi.</p>
   <p><b>Esploratori e cavalli.</b> L’esploratore si muove di una casella in più e vede più lontano; nelle rovine trova sempre qualcosa e i villaggi gli affidano doni migliori, a volte la mappa di un tesoro. I cavalli si comprano all’Emporio e, in una colonia con la Scuderia, si moltiplicano usando il cibo in avanzo. Con 25 cavalli qualunque colono monta in sella: una casella in più, vista più ampia, e una milizia a cavallo combatte con forza 3.</p>
@@ -166,20 +169,46 @@ function attackHTML() {
   const own = ownerOf(f), pct = Math.round(odds(u, f) * 100), d = defenseOf(f);
   let what: string;
   const naval = u.type === 'nave';
-  if (f.k === 'col' && naval) what = `la colonia di <b>${esc(f.col.name)}</b>` + (d.def ? `: se vincete la milizia che la difende perde le armi` : `: il bombardamento abbatte un edificio o brucia merci. Dal mare non si conquista`);
+  if (f.k === 'col' && naval) what = `la colonia di <b>${esc(f.col.name)}</b>: se vincete ${f.col.b.palizzata ? 'abbattete la palizzata' : 'abbattete un edificio o bruciate merci'}. Dal mare non si conquista`;
   else if (f.k === 'col') what = `la colonia di <b>${esc(f.col.name)}</b>` + (d.def ? `, difesa da una milizia${f.col.b.palizzata ? ' dietro la palizzata' : ''}` : `, senza milizie: se vincete la conquistate`);
   else if (f.k === 'ship') what = `<b>${esc(unitName(d.def!))}</b>: se vincete la nave perde il carico e va in riparazione, o affonda se non ha un porto`;
   else if (f.k === 'vil') what = `il villaggio di <b>${esc(f.v.name)}</b>`;
   else what = `<b>${esc(unitName(d.def!))}</b>` + (isArmedU(d.def!) ? '' : ': se vincete lo catturate');
   let warn = '';
-  if (own !== 'n' && own !== 'p' && !S.fac[own].war) warn += `<p class="warn">Siete in pace con ${FACT[own].n}: attaccando dichiarate guerra.</p>`;
+  if (isRival(own) && !S.fac[own].war) warn += `<p class="warn">Siete in pace con ${FACT[own].n}: attaccando dichiarate guerra.</p>`;
   if (f.k === 'vil') warn += `<p class="warn">Distruggere un villaggio frutta oro, ma fa infuriare tutti gli altri villaggi.</p>`;
   return `<div class="dlg narrow"><h1>${naval ? 'Battaglia navale' : 'Attacco'}</h1><p>${esc(unitName(u))} (forza ${attackStr(u)}) contro ${what} (difesa ${d.str}).</p>
   <div class="goalbar" style="height:10px"><i style="width:${pct}%"></i></div><p>Probabilità di vittoria: <b>${pct}%</b>. ${naval ? 'Se perde, il vascello è danneggiato e torna in porto a ripararsi (senza porto affonda).' : 'Se perde, la milizia perde le armi.'}</p>${warn}
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Annulla</button><button class="btn primary" data-act="doattack">Attacca</button></div></div>`;
 }
 /** La Compagnia delle Rotte: decima, ricarico, tensione, ritorsioni. */
+/** Lo stato della guerra d'autogoverno, oppure i requisiti per dichiararlo. */
+function indepSection() {
+  const X = S.indep;
+  if (X) {
+    const foes = S.units.filter(u => u.own === 'c'), troops = foes.filter(u => u.type === 'colono'), ships = foes.filter(u => u.type === 'nave');
+    const held = S.colonies.filter(o => o.own === 'c');
+    return `<div class="buildrow"><div style="flex:1"><b class="neg">Guerra d’autogoverno</b><small>Dichiarata al turno ${X.since} · ondate partite ${X.sent} su ${X.waves}${X.sent < X.waves ? ` · la prossima salpa tra ${Math.max(0, X.next - S.turn)} turni` : ''}</small>
+      <small>Forze della Compagnia nell’arcipelago: ${troops.length} soldati, ${ships.length} ${ships.length === 1 ? 'vascello' : 'vascelli'}${held.length ? ` · tiene ${held.map(o => esc(o.name)).join(', ')}` : ''}</small>
+      <small>Vincete quando tutte le ondate sono partite, non resta un soldato della Compagnia e avete ripreso le colonie che vi ha tolto: i vascelli superstiti allora si ritirano.</small></div></div>`;
+  }
+  const why = indepBlock();
+  return `<div class="buildrow"><div style="flex:1"><b>Autogoverno</b><small>Con almeno ${INDEP_AUTO} di autonomia e rapporti almeno tesi (tensione ${INDEP_TEN}) potete rompere con la Compagnia senza aspettare la Carta.</small>${why ? `<small class="meta">${esc(why)}</small>` : ''}</div><button class="btn small ${why ? '' : 'primary'}" data-act="indep" ${why ? 'disabled' : ''}>Dichiara l’autogoverno</button></div>`;
+}
+function indepHTML() {
+  const why = indepBlock(), waves = WAVES[S.diff ?? 1] ?? 3;
+  return `<div class="dlg narrow"><h1>Dichiarare l’autogoverno</h1>
+  <p>Le colonie smettono di obbedire alla Compagnia delle Rotte. Da quel momento:</p>
+  <ul><li>l’Emporio chiude: niente più vendite, acquisti né reclute, e niente decima;</li>
+  <li>la Carta d’Autonomia non si ottiene più: la vittoria passa per le armi;</li>
+  <li>la Compagnia manda ${waves} ondate, una ogni ${WAVE_EVERY} turni circa, di fanteria e dragoni veterani (forza 3 e 4) e vascelli che bombardano le coste;</li>
+  <li>vincete quando l’ultima ondata è partita, non resta un soldato della Compagnia e avete ripreso le colonie che vi ha tolto; perdete se cadono tutte le vostre colonie, o se un rivale ottiene la Carta prima.</li></ul>
+  <p class="meta">Preparatevi con milizie, veterani, palizzate e vascelli.</p>
+  ${why ? `<p class="neg">${esc(why)}</p>` : ''}
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Non ora</button><button class="btn primary" data-act="doindep" ${why ? 'disabled' : ''}>Dichiara l’autogoverno</button></div></div>`;
+}
 function companyHTML() {
+  if (S.indep) return `<div class="label">La Compagnia delle Rotte</div><div class="buildlist">${indepSection()}</div>`;
   const c = cmp(), m = markupParts(), t = Math.round(c.ten);
   const cls = t >= TEN_RECRUIT ? 'neg' : t >= TEN_INSPECT ? 'warn' : 'pos';
   let h = `<div class="label">La Compagnia delle Rotte</div><div class="buildlist"><div class="buildrow"><div style="flex:1">
@@ -189,6 +218,7 @@ function companyHTML() {
     ${recruitBanned() ? `<small class="neg">Reclute sospese fino al turno ${c.noRecruit}.</small>` : ''}${c.seize ? '<small class="neg">Sequestro ordinato sulla prossima vendita.</small>' : ''}</div>
     <button class="btn small" data-act="tribute" ${c.ten > 0 && S.gold >= tributeCost() ? '' : 'disabled'} title="Abbassa la tensione di 20">Tributo (${tributeCost()} oro)</button></div>`;
   if (c.offer) h += `<div class="buildrow"><div style="flex:1"><b>Proposta in attesa</b><small>Decima al ${Math.max(0, c.offer.tax - 5 * Math.floor(S.auto / 100))}%: senza risposta, a fine turno vale come accettata.</small></div><button class="btn small" data-act="taxok">Accetta</button><button class="btn small" data-act="taxno" ${canProtest() ? '' : 'disabled'}>Rimostranza</button></div>`;
+  h += indepSection();
   h += `</div><p class="meta">Oltre tensione ${TEN_INSPECT} arrivano ispezioni con multe, oltre ${TEN_RECRUIT} la Compagnia sospende le reclute, oltre ${TEN_SEIZE} sequestra metà di una vendita. La tensione cala da sola, piano, e con i tributi; accettare un aumento la abbassa di 5.</p>`;
   return h;
 }

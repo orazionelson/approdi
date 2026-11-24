@@ -13,7 +13,7 @@ import { botTurn, siteScore, aiStats } from '../src/engine/ai';
 import { effTax, markup, cmp } from '../src/engine/state';
 import { on } from '../src/engine/events';
 
-function landBot() {
+export function landBot() {
   const ship = S.units.find(u => u.type === 'nave')!;
   for (const t of S.map) t.seen = 1;
   const cands: [number, number, [number, number], number][] = [];
@@ -36,12 +36,13 @@ function landBot() {
   if (f) startFounding(f);
 }
 
-export interface Report { extra: string; seed: number; goal: Record<Company, number>; cols100: Record<Company, number>; pop100: Record<Company, number>; cols200: Record<Company, number>; pop200: Record<Company, number>; wars: number; raids: number; captures: number; starve: number; battles: number }
+export interface Report { indep: { at: number; end: string }; extra: string; seed: number; goal: Record<Company, number>; cols100: Record<Company, number>; pop100: Record<Company, number>; cols200: Record<Company, number>; pop200: Record<Company, number>; wars: number; raids: number; captures: number; starve: number; battles: number }
 export function simulate(seed: number, turns = 300, bot = true, diff = 1): Report {
   const comp: Company[] = ['p', 'r1', 'r2'];
   const z = () => ({ p: 0, r1: 0, r2: 0 });
-  const rep: Report = { extra: '', seed, goal: z(), cols100: z(), pop100: z(), cols200: z(), pop200: z(), wars: 0, raids: 0, captures: 0, starve: 0, battles: 0 };
+  const rep: Report = { indep: { at: 0, end: '' }, extra: '', seed, goal: z(), cols100: z(), pop100: z(), cols200: z(), pop200: z(), wars: 0, raids: 0, captures: 0, starve: 0, battles: 0 };
   const off = on(e => {
+    if (e.type === 'gameOver' && !rep.indep.end) rep.indep.end = (e.result === 'win' ? (e.how === 'indep' ? 'vinta' : 'carta') : 'persa ' + (e.by || '')) + ' T' + S.turn;
     if (S && S.over) return; // la partita vera finisce con la prima Carta
     if (e.type === 'combat') { if (e.kind === 'raid') rep.raids++; else if (e.kind === 'capture') rep.captures++; else rep.battles++; }
     if (e.type === 'log' && /vi dichiara guerra/.test(e.msg)) rep.wars++;
@@ -51,7 +52,7 @@ export function simulate(seed: number, turns = 300, bot = true, diff = 1): Repor
   if (bot) landBot();
   const auto = (f: Company) => f === 'p' ? S.auto : S.fac[f].auto;
   for (let i = 0; i < turns; i++) {
-    if (bot) botTurn();
+    if (bot) { botTurn({ indep: !!process.env.SIM_INDEP }); if (S.indep && !rep.indep.at) rep.indep.at = S.turn; }
     endTurn();
     for (const f of comp) if (!rep.goal[f] && auto(f) >= GOAL) rep.goal[f] = S.turn;
     const snap = (k: 'cols' | 'pop') => Object.fromEntries(comp.map(f => [f, k === 'cols' ? S.colonies.filter(o => o.own === f).length : S.colonies.filter(o => o.own === f).reduce((a, o) => a + colWorkers(o).length, 0)])) as Record<Company, number>;
@@ -80,6 +81,7 @@ describe.skipIf(!process.env.SIM)('bilanciamento', () => {
     for (const r of rows) { const g = (['p', ...RIVALS] as Company[]).filter(k => r.goal[k]).sort((a, b) => r.goal[a] - r.goal[b])[0]; first[g ?? 'nessuno']++; }
     out.push('Primo alla Carta: ' + JSON.stringify(first));
     if (process.env.SIM_EXTRA) for (const r of rows) out.push(r.seed + ' ' + r.extra);
+    if (process.env.SIM_INDEP) for (const r of rows) out.push(r.seed + ` autogoverno: dichiarato T${r.indep.at || '—'} · esito ${r.indep.end || '—'}`);
     process.stdout.write('\n' + out.join('\n') + '\n');
   }, 600000);
 });

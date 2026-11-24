@@ -1,5 +1,5 @@
 // Difesa, attacchi, conquiste, diplomazia.
-import { BLD, GOODS, GN, FACT, TERR, REPAIR_TURNS } from './data';
+import { BLD, GOODS, GN, FACT, TERR, REPAIR_TURNS, isRival } from './data';
 import type { Owner, Rival, Company, BuildingKey } from './data';
 import { idx, dist, type Pt } from './hex';
 import { S, T, U, colonyAt, villageAt, mapUnitsAt, colWorkers, passengers, killUnit, log, unitName, vis, shipDef, shipKind, type Unit, type Colony, type Village } from './state';
@@ -40,6 +40,8 @@ export const ownerOf = (f: Foreign): Owner => f.k === 'col' ? f.col.own : f.k ==
 export const posOf = (f: Foreign): Pt => f.k === 'col' ? [f.col.c, f.col.r] : f.k === 'vil' ? [f.v.c, f.v.r] : f.k === 'ship' ? [f.ships[0].c, f.ships[0].r] : [f.us[0].c, f.us[0].r];
 export function atWar(a: Owner, b: Owner) {
   if (a === b) return false;
+  // la Compagnia combatte solo contro chi ha dichiarato l'autogoverno
+  if (a === 'c' || b === 'c') return (a === 'p' || b === 'p') && !!S.indep;
   if (a === 'n' || b === 'n') return true;
   if (a === 'p') return !!S.fac[b as Rival].war;
   if (b === 'p') return !!S.fac[a as Rival].war;
@@ -49,7 +51,8 @@ export function defenseOf(f: Foreign): { str: number; def: Unit | null } {
   if (f.k === 'col') {
     const col = f.col, pal = col.b.palizzata ? 2 : 1;
     const ds = mapUnitsAt(col.c, col.r).filter(u => u.own === col.own && isArmedU(u));
-    if (ds.length) return { str: 2 * pal * 1.25, def: ds[0] };
+    // difende il migliore: un veterano (3) o una milizia a cavallo valgono più di una milizia (2)
+    if (ds.length) { const d = ds.reduce((a, b) => unitStr(b) > unitStr(a) ? b : a); return { str: unitStr(d) * pal * 1.25, def: d }; }
     return { str: pal + (colWorkers(col).length >= 6 ? .5 : 0), def: null };
   }
   if (f.k === 'vil') return { str: 2 * terrBonus(f.v.c, f.v.r), def: null };
@@ -104,7 +107,7 @@ function navalAttack(att: Unit, f: Foreign, roll: number): boolean {
   let msg: string;
   if (!win) msg = an + ' attacca ' + tn + ' ed è respinto: ' + shipBeaten(att);
   else if (f.k === 'ship') msg = an + ' sconfigge ' + tn + ': ' + shipBeaten(def!);
-  else if (f.k === 'col' && def) { def.armed = 0; msg = an + ' cannoneggia ' + tn + ': ' + unitName(def).toLowerCase() + ' perde le armi.'; }
+  else if (f.k === 'col' && f.col.b.palizzata) { delete f.col.b.palizzata; msg = an + ' cannoneggia ' + tn + ' e abbatte la palizzata.'; }
   else if (f.k === 'col') msg = an + ' bombarda ' + tn + ' e ' + bombard(f.col) + '.';
   else msg = '';
   const seen = att.own === 'p' || tOwn === 'p' || vis[idx(pos[0], pos[1])];
@@ -183,7 +186,7 @@ export function captureColony(col: Colony, me: Owner) {
 }
 export function destroyVillage(v: Village, att: Unit) {
   const g = (10 + Math.floor(Math.random() * 21)) * 10;
-  if (att.own === 'p') S.gold += g; else if (att.own !== 'n') S.fac[att.own as Rival].gold += g;
+  if (att.own === 'p') S.gold += g; else if (isRival(att.own)) S.fac[att.own].gold += g;
   S.villages.splice(S.villages.indexOf(v), 1);
   if (att.own !== 'n') for (const o of S.villages) o.ten[att.own as Company] = Math.min(100, (o.ten[att.own as Company] || 0) + 25);
   for (const u of S.units.filter(x => x.type === 'guerriero' && x.home === v.name)) killUnit(u);
