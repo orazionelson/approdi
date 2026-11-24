@@ -147,7 +147,8 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   if (isCapital && ws.length >= 3) { want.push(['assi', 160]); want.push(['legno', 60]); if (col.b.scuola) want.push(['attrezzi', 100]); }
   for (const [g, amt] of want) for (const o of S.colonies) {
     if ((col.store[g] || 0) >= amt) break;
-    if (o === col || o.own !== col.own || dist(o.c, o.r, col.c, col.r) > 10) continue;
+    // la colonia dei mastri tiene i materiali per porto, cantiere e vascelli
+    if (o === col || o.own !== col.own || dist(o.c, o.r, col.c, col.r) > 10 || (hasMasters2(o) && (g === 'assi' || g === 'attrezzi'))) continue;
     const spare = (o.store[g] || 0) - (g === 'assi' ? (o.b.consiglio ? 30 : 60) : g === 'legno' ? (bldWorkers(o, 'falegnameria').length ? 40 : 0) : 50);
     const n = Math.min(spare, amt - (col.store[g] || 0));
     if (n >= 10) { o.store[g] -= n; col.store[g] = (col.store[g] || 0) + n; }
@@ -168,17 +169,24 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   const capital = S.colonies.filter(o => o.own === col.own).sort((a, b) => colWorkers(b).length - colWorkers(a).length)[0] === col;
   if (ws.length >= 6 || (capital && ws.length >= 4 && col.b.consiglio)) wanted.push('scuola');
   if (col.b.scuola && (ws.length >= 7 || (capital && ws.length >= 4))) wanted.push('collegio');
-  if (col.b.collegio && (ws.length >= 9 || (capital && ws.length >= 7))) wanted.push('accademia');
+  // con i mastri, porto e cantiere vengono prima dell'Accademia
+  const naval: BuildingKey[] = [];
+  if ((capital || hasMasters2(col)) && ownedWater >= 1 && col.b.collegio && !col.b.molo) naval.push('molo');
+  if (col.b.molo && !buildBlock(col, 'porto')) naval.push('porto');
+  // cantiere (120 assi) e vascello (160) non entrano in un magazzino da 100
+  if (col.b.molo && hasMasters2(col) && !col.b.magazzino) naval.push('magazzino');
+  if (col.b.porto && !buildBlock(col, 'cantiere_navale')) naval.push('cantiere_navale');
+  if (hasMasters2(col)) wanted.push(...naval);
+  if (col.b.collegio && (ws.length >= 9 || (capital && ws.length >= 7)) && !(hasMasters2(col) && !col.b.cantiere_navale)) wanted.push('accademia');
+  if (!hasMasters2(col)) wanted.push(...naval);
   // nella colonia principale si risparmia per gli edifici di studio prima di stalle e officine
-  const saving = capital && wanted.some(k => (k === 'scuola' || k === 'collegio' || k === 'accademia' || k === 'porto' || k === 'cantiere_navale') && !col.b[k]);
-  // con i due mastri in colonia, il molo diventa porto e poi cantiere navale
-  if (capital && ownedWater >= 1 && col.b.collegio && !col.b.molo) wanted.push('molo');
-  if (col.b.molo && !buildBlock(col, 'porto')) wanted.push('porto');
-  if (col.b.porto && !buildBlock(col, 'cantiere_navale')) wanted.push('cantiere_navale');
+  const saving = capital && (wanted.some(k => (k === 'scuola' || k === 'collegio' || k === 'accademia' || k === 'porto' || k === 'cantiere_navale') && !col.b[k]) || (hasMasters2(col) && !col.b.cantiere_navale));
   if (ws.length >= 6 && calcColony(col).net.cibo >= 3) wanted.push('scuderia');
   if (ws.length >= 6 && col.b.collegio) wanted.push('officine');
+  const savingShip = !!col.b.cantiere_navale && !col.yard && wantsWarship(col.own as Company);
   for (const k of wanted) {
-    if (saving && (k === 'scuderia' || k === 'officine' || k === 'magazzino')) continue;
+    if (saving && (k === 'scuderia' || k === 'officine' || (k === 'magazzino' && !naval.includes(k)))) continue;
+    if (savingShip && (k === 'scuderia' || k === 'officine' || k === 'accademia')) continue;
     if (!col.b[k] && canAfford(col, BLD[k].cost)) {
       for (const g in BLD[k].cost) col.store[g as Good] -= BLD[k].cost![g as Good]!;
       col.b[k] = 1; if (k === 'porto' || k === 'cantiere_navale') aiStats[k === 'porto' ? 'porti' : 'cantieri']++; if (col.own !== 'p') { if (k === 'cantiere_navale' && !aiStats.tCantiere) aiStats.tCantiere = S.turn; if (k === 'scuola' && !aiStats.tScuola) aiStats.tScuola = S.turn; if (k === 'collegio' && !aiStats.tCollegio) aiStats.tCollegio = S.turn; }
@@ -410,7 +418,8 @@ function aiYard(col: Colony, F: Faction) {
   void F;
   const f = col.own as Company, navy = f === 'p' ? 0 : DIFF[S.diff ?? 1].navy;
   // la casa madre sostiene il programma navale della colonia che ha i due mastri
-  if (navy && col.b.molo && hasMasters2(col) && (!col.b.cantiere_navale || wantsWarship(f) || col.yard)) {
+  const coastal = nbrs(col.c, col.r).some(([a, b]) => T(a, b).owner === col.id && TERR[T(a, b).t].water);
+  if (navy && coastal && hasMasters2(col) && (!col.b.cantiere_navale || wantsWarship(f) || col.yard)) {
     col.store.assi = (col.store.assi || 0) + Math.round(6 * navy);
     col.store.attrezzi = (col.store.attrezzi || 0) + Math.round(5 * navy);
   }
