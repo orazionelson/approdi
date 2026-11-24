@@ -27,8 +27,17 @@ FUZZ_N=150 FUZZ_TURNS=220 npx vitest run tests/invarianti.test.ts   # giro lungo
 FUZZ_SEED=278165 FUZZ_DIFF=2 npx vitest run tests/invarianti.test.ts # rigioca una partita
 ```
 
+- `tests/regole.test.ts`: altre regole del motore (Emporio, movimento, combattimento, villaggi, salvataggi vecchi).
+- `tests/browser.test.ts`: l'interfaccia nella pagina compilata, aperta in Chromium con clic, tasti e trascinamenti
+  veri: nuova partita e proposta della decima, salvataggio e caricamento, scena della colonia, Emporio, battaglia
+  navale, autogoverno, schermo di telefono. In ogni prova la console del browser deve restare senza errori.
+
+```bash
+npm run build && npm run test:browser
+```
+
 Su GitHub, a ogni push su `main` e a ogni pull request, il workflow `Controlli` (`.github/workflows/ci.yml`) esegue
-controllo dei tipi, test e build.
+controllo dei tipi, test del motore, build e test nel browser.
 
 Il banco di prova gioca molte partite con un giocatore automatico guidato dalle stesse regole dell'IA e stampa,
 per ogni seme, quando ciascuna compagnia ottiene la Carta, colonie, popolazione, guerre e razzie.

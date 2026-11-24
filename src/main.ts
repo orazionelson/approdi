@@ -130,5 +130,5 @@ import { endTurnUI } from './ui/actions';
 import { startFounding } from './engine/colony';
 import { findPath, advance } from './engine/movement';
 import { newGame } from './engine/game';
-import { centerOn, zoomAt } from './render/camera';
-(window as any).__approdi = { get S() { return S; }, ui, refresh, endTurnUI, startFounding, findPath, advance, newGame, centerOn, zoomAt, U, C, openModal, artKeys, updateVis, play, resolve: resolveAttack };
+import { centerOn, zoomAt, sc } from './render/camera';
+(window as any).__approdi = { get S() { return S; }, ui, refresh, endTurnUI, startFounding, findPath, advance, newGame, centerOn, zoomAt, screenOf: sc, U, C, openModal, artKeys, updateVis, play, resolve: resolveAttack };

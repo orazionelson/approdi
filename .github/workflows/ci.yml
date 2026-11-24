@@ -1,4 +1,4 @@
-# Controllo automatico a ogni push e a ogni pull request: tipi, test del motore, build.
+# Controllo automatico a ogni push e a ogni pull request: tipi, test del motore, build, test nel browser.
 name: Controlli
 
 on:
@@ -24,3 +24,7 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Browser per i test
+        run: npx playwright install --with-deps chromium
+      - name: Test dell'interfaccia nel browser
+        run: npm run test:browser
