@@ -9,7 +9,7 @@ import type { Company } from '../src/engine/data';
 import { nbrs, dist } from '../src/engine/hex';
 import { findPath, advance } from '../src/engine/movement';
 import { canFound, startFounding } from '../src/engine/colony';
-import { botTurn, siteScore } from '../src/engine/ai';
+import { botTurn, siteScore, aiStats } from '../src/engine/ai';
 import { on } from '../src/engine/events';
 
 function landBot() {
@@ -35,11 +35,11 @@ function landBot() {
   if (f) startFounding(f);
 }
 
-export interface Report { seed: number; goal: Record<Company, number>; cols100: Record<Company, number>; pop100: Record<Company, number>; cols200: Record<Company, number>; pop200: Record<Company, number>; wars: number; raids: number; captures: number; starve: number; battles: number }
+export interface Report { extra: string; seed: number; goal: Record<Company, number>; cols100: Record<Company, number>; pop100: Record<Company, number>; cols200: Record<Company, number>; pop200: Record<Company, number>; wars: number; raids: number; captures: number; starve: number; battles: number }
 export function simulate(seed: number, turns = 300, bot = true, diff = 1): Report {
   const comp: Company[] = ['p', 'r1', 'r2'];
   const z = () => ({ p: 0, r1: 0, r2: 0 });
-  const rep: Report = { seed, goal: z(), cols100: z(), pop100: z(), cols200: z(), pop200: z(), wars: 0, raids: 0, captures: 0, starve: 0, battles: 0 };
+  const rep: Report = { extra: '', seed, goal: z(), cols100: z(), pop100: z(), cols200: z(), pop200: z(), wars: 0, raids: 0, captures: 0, starve: 0, battles: 0 };
   const off = on(e => {
     if (S && S.over) return; // la partita vera finisce con la prima Carta
     if (e.type === 'combat') { if (e.kind === 'raid') rep.raids++; else if (e.kind === 'capture') rep.captures++; else rep.battles++; }
@@ -58,6 +58,10 @@ export function simulate(seed: number, turns = 300, bot = true, diff = 1): Repor
     if (S.turn === 200) { rep.cols200 = snap('cols'); rep.pop200 = snap('pop'); }
   }
   off();
+  const riv = S.units.filter(u => u.own === 'r1' || u.own === 'r2');
+  const sk = (k: string) => riv.filter(u => u.skill === k).length;
+  rep.extra = `navi: viaggi ${aiStats.trips}, venduto ${aiStats.sold} oro, reclute ${aiStats.recruits} · studenti ${aiStats.students} · veterani ${sk('veterano')} esploratori ${sk('esploratore')} oratori ${sk('oratore')} missionari ${sk('missionario')} agronomi ${sk('agronomo')} · missioni ${S.villages.filter(v => v.missionBy === 'r1' || v.missionBy === 'r2').length} · rovine rimaste ${S.map.filter(t => t.ruin).length} · a cavallo ${riv.filter(u => u.mounted).length} · scuderie ${S.colonies.filter(o => o.own !== 'p' && o.b.scuderia).length} scuole ${S.colonies.filter(o => o.own !== 'p' && o.b.scuola).length} collegi ${S.colonies.filter(o => o.own !== 'p' && o.b.collegio).length} · spese assi ${aiStats.sAssi} milizie ${aiStats.sMil} merci ${aiStats.sNeed} reclute ${aiStats.sRec} · vendita astratta ${aiStats.abs} · ${Object.entries(aiStats).filter(([k]) => k.startsWith('n_')).map(([k, v]) => k + '=' + v).join(' ')} · oro r1 ${Math.round(S.fac.r1.gold)} r2 ${Math.round(S.fac.r2.gold)}`;
+  for (const k in aiStats) (aiStats as Record<string, number>)[k] = 0;
   return rep;
 }
 
@@ -74,6 +78,7 @@ describe.skipIf(!process.env.SIM)('bilanciamento', () => {
     const first = { p: 0, r1: 0, r2: 0, nessuno: 0 } as Record<string, number>;
     for (const r of rows) { const g = (['p', ...RIVALS] as Company[]).filter(k => r.goal[k]).sort((a, b) => r.goal[a] - r.goal[b])[0]; first[g ?? 'nessuno']++; }
     out.push('Primo alla Carta: ' + JSON.stringify(first));
+    if (process.env.SIM_EXTRA) for (const r of rows) out.push(r.seed + ' ' + r.extra);
     process.stdout.write('\n' + out.join('\n') + '\n');
   }, 600000);
 });

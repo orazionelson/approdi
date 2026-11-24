@@ -1,7 +1,7 @@
 // Movimento, ricerca del percorso, esplorazione.
 import { W, H, HOLDS, TERR, SKILL, SKILL_KEYS } from './data';
 import { idx, nbrs, dist, inb, type Pt } from './hex';
-import { S, T, maxMP, colonyAt, villageAt, isEmporio, shipAt, holdsUsed, passengers, addUnit, log, unitName, updateVis, revealRadius, type Unit, type Tile, type Village } from './state';
+import { S, T, vis, maxMP, colonyAt, villageAt, isEmporio, shipAt, holdsUsed, passengers, addUnit, log, unitName, updateVis, revealRadius, type Unit, type Tile, type Village } from './state';
 import { foreignAt, isArmedU, atWar, ownerOf, resolveAttack, type Foreign } from './combat';
 import { emit } from './events';
 import { searchDesert, canTeach, canFoundMission, foundMission, startTeaching, collectTreasure, ruinOutcome, isScout, placeTreasure } from './missions';
@@ -122,6 +122,10 @@ export function advance(u: Unit) {
 function enterTile(u: Unit) {
   const t = T(u.c, u.r);
   if (t.ruin && u.type === 'colono' && u.own === 'p') { t.ruin = 0; exploreRuin(u); }
+  else if (t.ruin && u.type === 'colono' && (u.own === 'r1' || u.own === 'r2')) {
+    t.ruin = 0; const g = (8 + Math.floor(Math.random() * 18)) * 10; S.fac[u.own].gold += g;
+    if (vis[idx(u.c, u.r)]) log(unitName(u) + ' saccheggia le rovine prima di voi.', u.c, u.r);
+  }
   if (t.treasure) collectTreasure(u);
   if (t.t === 'deserto') searchDesert(u);
   if (u.type === 'nave' && isEmporio(u.c, u.r)) u.path = null;
@@ -134,6 +138,7 @@ function exploreRuin(u: Unit) {
   } else log(msg, u.c, u.r);
 }
 function visitVillage(u: Unit, v: Village) {
+  if (u.own !== 'p') return; // doni e mestieri dei villaggi solo per il giocatore
   if (v.visited) { log('Il villaggio di ' + v.name + ' vi accoglie con cortesia, ma non ha altro da offrire.', v.c, v.r); return; }
   v.visited = 1; const x = Math.random(), scout = isScout(u);
   // esploratori e cavalieri vengono accolti come ambasciatori: doni più ricchi, a volte una mappa

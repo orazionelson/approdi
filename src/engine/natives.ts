@@ -3,23 +3,25 @@ import { TERR, COMPANIES } from './data';
 import { nbrs, dist } from './hex';
 import { S, T, C, villageAt, addUnit, killUnit, log } from './state';
 import { foreignAt, isArmedU } from './combat';
+import { missionOwner } from './missions';
 import { findPath, advance } from './movement';
 
 export function nativesTurn() {
   for (const v of S.villages) {
     for (const f of COMPANIES) {
       // un villaggio a cui avete insegnato un mestiere dimentica prima i torti
-      let add = f === 'p' && v.mission ? -1.5 : f === 'p' && v.taught ? -.8 : -.4;
+      const mis = missionOwner(v) === f;
+      let add = mis ? -1.5 : f === 'p' && v.taught ? -.8 : -.4;
       for (const o of S.colonies) if (o.own === f) { const d = dist(o.c, o.r, v.c, v.r); if (d <= 5) add += (6 - d) * .3; }
       for (const u of S.units) if (u.own === f && isArmedU(u) && !u.inColony && dist(u.c, u.r, v.c, v.r) <= 1) add += 2;
-      v.ten[f] = Math.max(0, Math.min(f === 'p' && v.mission ? 40 : 100, (v.ten[f] || 0) + add));
+      v.ten[f] = Math.max(0, Math.min(mis ? 40 : 100, (v.ten[f] || 0) + add));
       // la missione porta ogni tanto doni alla colonia più vicina
-      if (f === 'p' && v.mission && Math.random() < .08) {
-        const o = S.colonies.filter(x => x.own === 'p').sort((a, b) => dist(a.c, a.r, v.c, v.r) - dist(b.c, b.r, v.c, v.r))[0];
+      if (mis && Math.random() < .08) {
+        const o = S.colonies.filter(x => x.own === f).sort((a, b) => dist(a.c, a.r, v.c, v.r) - dist(b.c, b.r, v.c, v.r))[0];
         if (o && dist(o.c, o.r, v.c, v.r) <= 10) {
           const pelts = Math.random() < .5;
           if (pelts) o.store.pellicce = (o.store.pellicce || 0) + 20; else o.store.cibo += 30;
-          log('La missione di ' + v.name + ' manda ' + (pelts ? '20 pellicce' : '30 cibo') + ' a ' + o.name + '.', o.c, o.r);
+          if (f === 'p') log('La missione di ' + v.name + ' manda ' + (pelts ? '20 pellicce' : '30 cibo') + ' a ' + o.name + '.', o.c, o.r);
         }
       }
       const t = v.ten[f];

@@ -17,6 +17,8 @@ export interface Unit {
   target?: number; home?: string;
   /** cantiere: il colono sta fondando una colonia, pronta al turno successivo */
   task?: { k: 'found'; since: number } | null;
+  /** nave dell'IA: colonia di destinazione; stuck = non raggiunge l'Emporio */
+  dest?: number; stuck?: number; wait?: number;
   /** in sella: più movimento e vista, veste da esploratore */
   mounted?: number;
   /** esperto che insegna in un villaggio: fuori dalla mappa fino al turno indicato */
@@ -30,7 +32,7 @@ export interface Colony {
   id: number; own: Owner; orig: Owner; name: string; c: number; r: number;
   store: Record<Good, number>; b: Partial<Record<BuildingKey, 1>>; founded: number; full?: GoodMap;
 }
-export interface Village { c: number; r: number; name: string; visited: number; skill: SkillKey; ten: Record<Company, number>; raider: number; taught?: number; mission?: number }
+export interface Village { c: number; r: number; name: string; visited: number; skill: SkillKey; ten: Record<Company, number>; raider: number; taught?: number; mission?: number; missionBy?: Company }
 export interface Faction { gold: number; auto: number; rel: number; war: number }
 export interface LogEntry { t: number; m: string; c?: number; r?: number }
 export interface GameState {

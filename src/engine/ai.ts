@@ -1,10 +1,12 @@
 // Intelligenza delle compagnie rivali.
-import { W, H, DIFF, TERR, BLD, BASEP, FACT, RIVALS, SKILL_KEYS, SKILL } from './data';
-import type { BuildingKey, Good, Owner, Company } from './data';
+import { W, H, DIFF, TERR, BLD, BASEP, FACT, RIVALS, SKILL_KEYS, SKILL, HOLDS, HORSES_PER_RIDER } from './data';
+import type { BuildingKey, Good, Owner, Company, SkillKey } from './data';
 import { nbrs, dist, type Pt } from './hex';
-import { S, T, C, colonyAt, villageAt, mapUnitsAt, colWorkers, addUnit, killUnit, log, maxMP, sellP, buyP, type Colony, type Unit, type Faction, type Job } from './state';
-import { makeColony, joinColony, bestJob, canFound, startFounding, centerOut, workerTileOut, goodsOfTile, tileYield, canAfford, calcColony, capOf } from './colony';
+import { S, T, C, colonyAt, villageAt, mapUnitsAt, colWorkers, addUnit, killUnit, log, maxMP, sellP, buyP, passengers, roomFor, isEmporio, holdsUsed, expertPrice, type Colony, type Unit, type Faction, type Job } from './state';
+import { mountUnit, bldWorkers, makeColony, joinColony, bestJob, canFound, startFounding, centerOut, workerTileOut, goodsOfTile, tileYield, canAfford, calcColony, capOf } from './colony';
 import { findPath, advance } from './movement';
+import { aiSell, aiBuy, aiRecruit, aiRecruitPrice } from './market';
+import { coursesFor, setCourse, schoolLevel } from './school';
 import { foreignAt } from './combat';
 
 export function seedRivals() {
@@ -26,6 +28,7 @@ export function seedRivals() {
     for (const sk of [null, null, 'agricoltore'] as const) { const u = addUnit('colono', best[0], best[1], sk, f); joinColony(u, col); }
     const g = addUnit('colono', best[0], best[1], null, f); g.armed = 1;
     col.store.cibo = 30; col.store.assi = 30;
+    const ship = addUnit('nave', best[0], best[1], null, f); ship.name = f === 'r1' ? 'Corvo' : 'Lince'; ship.mp = 6;
   }
 }
 function nearestOwn(u: Unit, f: Owner) {
@@ -66,7 +69,7 @@ function aiSite(src: Colony, f: Company): Pt | null {
  * che rendono 1), poi legname e assi, il Consiglio, infine le merci da vendere.
  */
 function aiPlan(col: Colony) {
-  const ws = colWorkers(col); if (!ws.length) return;
+  const all = colWorkers(col), ws = all.filter(u => !isStudent(u)); if (!ws.length) return;
   for (const u of ws) u.job = null;
   const free = () => {
     const tk = new Set(ws.filter(w => w.job && w.job.k === 't').map(w => { const j = w.job as Extract<Job, { k: 't' }>; return j.c + ',' + j.r; }));
@@ -78,7 +81,7 @@ function aiPlan(col: Colony) {
     return b ? { j: b, o: bv } : null;
   };
   const inB = (k: BuildingKey) => ws.filter(w => w.job && w.job.k === 'b' && w.job.b === k).length;
-  const pop = ws.length, target = pop < 8 ? 4 : 2;
+  const pop = all.length, target = pop < 8 ? 4 : 2;
   let food = (centerOut(col).cibo || 0) - pop * 2;
   const rest: Unit[] = [];
   const isFarmer = (u: Unit) => u.skill === 'agricoltore' || u.skill === 'pescatore' || u.skill === 'agronomo' ? 1 : 0;
@@ -90,8 +93,8 @@ function aiPlan(col: Colony) {
   }
   const wantAssi = !col.b.consiglio || (col.store.assi || 0) < 120;
   const queue: (Good | BuildingKey)[] = wantAssi
-    ? ['legno', 'falegnameria', 'consiglio', 'legno', 'falegnameria', 'consiglio', 'fibra', 'tessitoria', 'consiglio', 'minerale', 'fucina']
-    : ['consiglio', 'legno', 'falegnameria', 'consiglio', 'fibra', 'tessitoria', 'consiglio', 'minerale', 'fucina'];
+    ? ['legno', 'falegnameria', 'consiglio', 'fibra', 'tessitoria', 'legno', 'falegnameria', 'consiglio', 'tessitoria', 'consiglio', 'minerale', 'fucina']
+    : ['consiglio', 'fibra', 'tessitoria', 'legno', 'falegnameria', 'consiglio', 'tessitoria', 'consiglio', 'minerale', 'fucina'];
   for (const u of rest) {
     const sk = u.skill ? SKILL[u.skill] : null;
     if (sk && sk.b && col.b[sk.b] && inB(sk.b) < 3) { u.job = { k: 'b', b: sk.b }; continue; }
@@ -112,10 +115,23 @@ function aiPlan(col: Colony) {
 }
 function aiColony(col: Colony, F: Faction, trade = false) {
   aiPlan(col);
+  aiSchool(col);
+  aiSpecialists(col);
   const ws = colWorkers(col);
   // assi per il Consiglio: i rivali le ottengono come aiuto; il giocatore automatico le compra a prezzo di mercato
+  // carovane: le colonie vicine della stessa compagnia si passano assi e attrezzi via terra
+  const want: [Good, number][] = [];
+  if (!col.b.consiglio && ws.length >= 2) want.push(['assi', 50]);
+  if (col.b.scuola && !col.b.collegio) want.push(['attrezzi', 40]);
+  for (const [g, amt] of want) for (const o of S.colonies) {
+    if ((col.store[g] || 0) >= amt) break;
+    if (o === col || o.own !== col.own || dist(o.c, o.r, col.c, col.r) > 10) continue;
+    const spare = (o.store[g] || 0) - (g === 'assi' ? (o.b.consiglio ? 30 : 60) : 50);
+    const n = Math.min(spare, amt - (col.store[g] || 0));
+    if (n >= 10) { o.store[g] -= n; col.store[g] = (col.store[g] || 0) + n; }
+  }
   if (!col.b.consiglio && ws.length >= 2 && (col.store.assi || 0) < 50) {
-    if (col.own !== 'p' && DIFF[S.diff ?? 1].buyAssi && F.gold >= 150) { F.gold -= 120; col.store.assi = (col.store.assi || 0) + 40; }
+    if (col.own !== 'p' && DIFF[S.diff ?? 1].buyAssi && F.gold >= 150) { F.gold -= 120; aiStats.sAssi += 120; col.store.assi = (col.store.assi || 0) + 40; }
     else if (trade) { const cost = Math.ceil(50 / 100 * buyP('assi')); if (F.gold >= cost) { F.gold -= cost; col.store.assi = (col.store.assi || 0) + 50; } }
   }
   const ownedWater = nbrs(col.c, col.r).filter(([a, b]) => T(a, b).owner === col.id && TERR[T(a, b).t].water).length;
@@ -126,6 +142,12 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   if (threatened) wanted.push('palizzata');
   if (ownedWater >= 2 && calcColony(col).net.cibo < 3) wanted.push('molo');
   if (nearCap) wanted.push('magazzino');
+  if (ws.length >= 6) wanted.push('scuola');
+  if (ws.length >= 6 && calcColony(col).net.cibo >= 3) wanted.push('scuderia');
+  // la colonia principale di ogni compagnia diventa il suo centro di studi
+  const capital = S.colonies.filter(o => o.own === col.own).sort((a, b) => colWorkers(b).length - colWorkers(a).length)[0] === col;
+  if (col.b.scuola && (ws.length >= 7 || (capital && ws.length >= 6))) wanted.push('collegio');
+  if (col.b.collegio && (ws.length >= 9 || (capital && ws.length >= 7))) wanted.push('accademia');
   if (ws.length >= 6) wanted.push('officine');
   for (const k of wanted) {
     if (!col.b[k] && canAfford(col, BLD[k].cost)) {
@@ -139,15 +161,15 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   // il giocatore automatico, come un giocatore vero, compra all'Emporio gli attrezzi per una milizia
   if (trade && !defs && ws.length >= 3 && (col.store.attrezzi || 0) < 50) { const cost = Math.ceil(.5 * buyP('attrezzi')); if (F.gold >= cost + 100) { F.gold -= cost; col.store.attrezzi = (col.store.attrezzi || 0) + 50; } }
   if (!defs || (F.war && defs < 2) || (F.war && defs < 3 && ws.length >= 6)) {
-    if ((col.store.attrezzi || 0) < 50 && F.gold >= 200) { F.gold -= 180; col.store.attrezzi = (col.store.attrezzi || 0) + 50; }
+    if ((col.store.attrezzi || 0) < 50 && F.gold >= 200 && (F.war || !hasShip(col.own as Company))) { F.gold -= 180; aiStats.sMil += 180; col.store.attrezzi = (col.store.attrezzi || 0) + 50; }
     if (col.store.attrezzi >= 50 && ws.length >= 3) {
-      const w = ws.find(u => !u.skill) || ws[ws.length - 1];
+      const w = ws.find(u => u.skill === 'veterano') || ws.find(u => !u.skill && !isStudent(u)) || ws.filter(u => !isStudent(u)).pop() || ws[ws.length - 1];
       w.inColony = 0; w.job = null; w.armed = 1; w.c = col.c; w.r = col.r; col.store.attrezzi -= 50;
     }
   }
-  for (const g of ['legno', 'minerale', 'fibra', 'tessuti', 'attrezzi'] as Good[]) {
+  if (!hasShip(col.own as Company)) for (const g of ['legno', 'minerale', 'fibra', 'tessuti', 'attrezzi'] as Good[]) {
     const keep = g === 'legno' ? 30 : g === 'attrezzi' ? 60 : 20, ex = (col.store[g] || 0) - keep;
-    if (ex >= 40) { col.store[g] -= ex; F.gold += Math.round(ex / 100 * sellP(g) * .85); S.market[g] = Math.max(BASEP[g] * .3, S.market[g] - BASEP[g] * .05 * ex / 100); }
+    if (ex >= 40) { col.store[g] -= ex; aiStats.abs += Math.round(ex / 100 * sellP(g) * .85); F.gold += Math.round(ex / 100 * sellP(g) * .85); S.market[g] = Math.max(BASEP[g] * .3, S.market[g] - BASEP[g] * .05 * ex / 100); }
   }
 }
 function aiGo(u: Unit, c: number, r: number) { u.path = findPath(u, c, r); if (u.path) advance(u); return !!u.path || (u.c === c && u.r === r); }
@@ -184,6 +206,7 @@ function aiUnit(u: Unit, f: Company, F: Faction) {
     if (!home || home.own !== f) { const o = nearestOwn(u, f); if (o) aiGo(u, o.c, o.r); }
     return;
   }
+  if (aiSpecialistUnit(u, f)) return;
   const here = colonyAt(u.c, u.r);
   if (here && here.own === f) { const j = bestJob(here, u); if (j) { u.inColony = here.id; u.job = j; } return; }
   const o = nearestOwn(u, f);
@@ -193,7 +216,11 @@ function aiUnit(u: Unit, f: Company, F: Faction) {
 function runCompany(f: Company, F: Faction, trade = false) {
   const cols = S.colonies.filter(o => o.own === f);
   for (const col of cols) aiColony(col, F, trade);
-  for (const u of S.units.filter(x => x.own === f && !x.inColony && !x.mission && x.type !== 'nave')) { u.mp = maxMP(u); aiUnit(u, f, F); }
+  for (const u of S.units.filter(x => x.own === f && !x.inColony && !x.mission && !x.aboard)) {
+    u.mp = maxMP(u);
+    if (u.type === 'nave') { if (!u.stuck) aiShip(u, f, F); }
+    else aiUnit(u, f, F);
+  }
   if (cols.length && cols.length < 4 && !S.units.some(u => u.own === f && (u.settler || u.task))) {
     // si espande solo da una colonia abbastanza grande e con cibo in avanzo
     const src = cols.find(o => colWorkers(o).length >= 5 && calcColony(o).net.cibo >= 1);
@@ -202,7 +229,7 @@ function runCompany(f: Company, F: Faction, trade = false) {
       if (site) { const w = colWorkers(src).find(u => !u.skill) || colWorkers(src)[0]; w.inColony = 0; w.job = null; w.settler = site; }
     }
   }
-  if (cols.length && F.gold >= 380 && Math.random() < .3) {
+  if (cols.length && !hasShip(f) && F.gold >= 380 && Math.random() < .3) {
     // le reclute vanno alla colonia più piccola, così le nuove crescono
     const o = cols.slice().sort((x, y) => colWorkers(x).length - colWorkers(y).length)[0];
     const u = addUnit('colono', o.c, o.r, Math.random() < .3 ? SKILL_KEYS[Math.floor(Math.random() * SKILL_KEYS.length)] : null, f);
@@ -226,4 +253,175 @@ export function rivalsTurn() {
 export function botTurn() {
   const F: Faction = { get gold() { return S.gold; }, set gold(v: number) { S.gold = v; }, auto: 0, rel: 100, war: 0 };
   runCompany('p', F, true);
+}
+
+// ======================= NAVE: COMMERCIO E RECLUTE =======================
+/** Contatori per il banco di prova (non salvati). */
+export const aiStats = { trips: 0, recruits: 0, students: 0, sold: 0, sAssi: 0, sMil: 0, sNeed: 0, sRec: 0, abs: 0 };
+/** Quanta merce tenere in colonia; il resto si vende. */
+function keepOf(col: Colony, g: Good): number {
+  switch (g) {
+    case 'legno': return 40; case 'minerale': return 30; case 'fibra': return bldWorkers(col, 'tessitoria').length ? 1e9 : 30;
+    case 'attrezzi': return 110; case 'tessuti': return col.b.collegio && !col.b.accademia ? 50 : 0;
+    case 'pellicce': return 0; default: return 1e9; // cibo, assi, cavalli non si vendono
+  }
+}
+const SELLABLE: Good[] = ['tessuti', 'pellicce', 'attrezzi', 'fibra', 'minerale', 'legno'];
+const shipsOf = (f: Company) => S.units.filter(u => u.own === f && u.type === 'nave' && !u.stuck);
+export const hasShip = (f: Company) => shipsOf(f).length > 0;
+
+/** Cosa serve alle colonie: la nave lo compra all'Emporio e lo porta alla colonia indicata. */
+function needs(f: Company, ship: Unit): { col: Colony; g: Good; amt: number } | null {
+  // solo colonie sulla costa che la nave raggiunge; quelle interne ricevono merci via terra (caravan)
+  const cols = S.colonies.filter(o => o.own === f && ((ship.c === o.c && ship.r === o.r) || !!findPath(ship, o.c, o.r)));
+  const noC = cols.find(o => !o.b.consiglio && colWorkers(o).length >= 2 && (o.store.assi || 0) < 50);
+  if (noC) return { col: noC, g: 'assi', amt: 60 };
+  const horses = cols.find(o => o.b.scuderia && (o.store.cavalli || 0) < 2);
+  if (horses) return { col: horses, g: 'cavalli', amt: 20 };
+  // attrezzi per il Collegio della colonia principale
+  const school = cols.find(o => o.b.scuola && !o.b.collegio && colWorkers(o).length >= 6 && (o.store.attrezzi || 0) < 40);
+  if (school) return { col: school, g: 'attrezzi', amt: 50 };
+  // attrezzi per le milizie solo davanti a una minaccia vera
+  const weak = cols.find(o => {
+    const n = mapUnitsAt(o.c, o.r).filter(u => u.own === f && u.armed).length;
+    return threatenedCol(o) && (o.store.attrezzi || 0) < 50 && (!n || (f !== 'p' && S.fac[f].war && n < 2));
+  });
+  if (weak) return { col: weak, g: 'attrezzi', amt: 50 };
+  return null;
+}
+function aiShip(u: Unit, f: Company, F: Faction) {
+  const cols = S.colonies.filter(o => o.own === f);
+  if (!cols.length) return;
+  u.cargo = u.cargo || {};
+  const here = colonyAt(u.c, u.r);
+  // di passaggio in un'altra colonia: prosegue verso quella a cui porta il carico
+  if (here && here.own === f && u.dest && u.dest !== here.id && C(u.dest)?.own === f && u.path && u.path.length) { advance(u); return; }
+  if (here && here.own === f) {
+    u.dest = undefined;
+    // scarica merci e passeggeri
+    for (const g in u.cargo) { here.store[g as Good] = (here.store[g as Good] || 0) + (u.cargo[g as Good] || 0); }
+    u.cargo = {};
+    for (const p of passengers(u)) joinColony(p, here);
+    // carica ciò che si può vendere
+    let loaded = 0;
+    for (const g of SELLABLE) {
+      const ex = (here.store[g] || 0) - keepOf(here, g);
+      const amt = Math.min(ex, roomFor(u, g));
+      if (amt >= 30) { here.store[g] -= amt; u.cargo[g] = (u.cargo[g] || 0) + amt; loaded += amt; }
+    }
+    // parte con un carico sufficiente, dopo qualche turno d'attesa, o se c'è oro per reclute e necessità
+    const total = Object.values(u.cargo).reduce((a, b) => a + (b || 0), 0);
+    u.wait = (u.wait || 0) + 1;
+    if (total >= 80 || (total > 0 && u.wait >= 8) || F.gold >= aiRecruitPrice(f) + 100 || (needs(f, u) && F.gold >= 200)) {
+      u.wait = 0;
+      u.path = findPath(u, S.emporio[0], S.emporio[1]);
+      if (!u.path) { u.stuck = 1; return; }
+      advance(u);
+    }
+    return;
+  }
+  if (isEmporio(u.c, u.r)) {
+    aiStats.trips++;
+    for (const g of Object.keys(u.cargo) as Good[]) aiStats.sold += aiSell(F, u, g);
+    const need = needs(f, u);
+    // prima le reclute (fanno crescere le colonie), tenendo da parte l'oro per ciò che serve
+    const reserve = need ? 250 : 0;
+    let n = 0;
+    const expert = aiExpertWanted(f);
+    if (expert && F.gold >= aiExpertPrice(f) + reserve && holdsUsed(u) < HOLDS - 1) {
+      F.gold -= aiExpertPrice(f); aiStats.sRec += aiExpertPrice(f); aiStats.recruits++; n++;
+      const e = addUnit('colono', u.c, u.r, expert, f); e.aboard = u.id; e.mp = 0;
+    }
+    while (n < 3 && F.gold >= aiRecruitPrice(f) + reserve && holdsUsed(u) < HOLDS - (need ? 1 : 0)) {
+      const skill = Math.random() < .25 ? (['agricoltore', 'boscaiolo', 'falegname', 'pescatore'] as SkillKey[])[Math.floor(Math.random() * 4)] : null;
+      if (!aiRecruit(F, u, skill)) break;
+      n++; aiStats.recruits++; aiStats.sRec += aiRecruitPrice(f);
+    }
+    if (need) { const g0 = F.gold; aiBuy(F, u, need.g, need.amt); aiStats.sNeed += g0 - F.gold; (aiStats as Record<string, number>)['n_' + need.g] = ((aiStats as Record<string, number>)['n_' + need.g] || 0) + g0 - F.gold; u.dest = need.col.id; }
+    // si torna alla colonia che ha chiesto merce, o alla più piccola raggiungibile
+    const order = cols.slice().sort((a, b) => (a.id === u.dest ? -1 : b.id === u.dest ? 1 : colWorkers(a).length - colWorkers(b).length));
+    u.dest = undefined;
+    for (const o of order) { const p = findPath(u, o.c, o.r); if (p) { u.path = p; u.dest = o.id; break; } }
+    if (u.path) advance(u);
+    return;
+  }
+  if (!u.path) {
+    const home = cols.map(o => [o, findPath(u, o.c, o.r)] as const).find(x => x[1]);
+    if (home) u.path = home[1];
+  }
+  if (u.path) advance(u);
+}
+
+const aiExpertPrice = (f: Company) => f === 'p' ? expertPrice() : 550;
+/** Lo specialista che conviene assoldare all'Emporio: un missionario per un villaggio inquieto, un esploratore per le rovine. */
+function aiExpertWanted(f: Company): SkillKey | null {
+  const mine = S.units.filter(x => x.own === f), cols = S.colonies.filter(o => o.own === f);
+  if (!mine.some(x => x.skill === 'missionario') && S.villages.some(v => !v.mission && ((v.ten[f] || 0) > 15 || S.turn > 60) && cols.some(o => dist(o.c, o.r, v.c, v.r) <= 8))) return 'missionario';
+  if (!mine.some(x => x.skill === 'esploratore') && S.turn < 150 && S.map.filter(t => t.ruin).length >= 3) return 'esploratore';
+  return null;
+}
+// ======================= SCUOLA, SPECIALISTI, CAVALLI =======================
+const isStudent = (u: Unit) => !!u.course && !!u.job && u.job.k === 'b' && u.job.b === 'scuola';
+function threatenedCol(col: Colony) {
+  const f = col.own as Company;
+  return (f !== 'p' && !!S.fac[f].war) || S.villages.some(v => dist(v.c, v.r, col.c, col.r) <= 5 && (v.ten[f] || 0) > 45);
+}
+/** Sceglie il corso utile per questo colono, o null se conviene che resti al suo lavoro. */
+function chooseCourse(col: Colony, u: Unit, cs: SkillKey[]): SkillKey | null {
+  const f = col.own as Company, r = calcColony(col), mine = S.units.filter(x => x.own === f);
+  if (!u.skill) {
+    if (r.net.cibo < 3 && cs.includes('agricoltore')) return 'agricoltore';
+    if (bldWorkers(col, 'falegnameria').length && cs.includes('falegname')) return 'falegname';
+    return cs.includes('boscaiolo') ? 'boscaiolo' : cs[0];
+  }
+  if (u.skill === 'agricoltore' && cs.includes('agronomo') && nbrs(col.c, col.r).some(([a, b]) => T(a, b).owner === col.id && T(a, b).t === 'palude')) return 'agronomo';
+  if (u.skill === 'agricoltore' || u.skill === 'pescatore') return null; // chi sfama la colonia resta al suo posto
+  if (cs.includes('missionario') && !mine.some(x => x.skill === 'missionario')
+    && S.villages.some(v => !v.mission && dist(v.c, v.r, col.c, col.r) <= 8 && (v.ten[f] || 0) > 30)) return 'missionario';
+  if (cs.includes('oratore') && col.b.consiglio && colWorkers(col).filter(x => x.skill === 'oratore').length < 2) return 'oratore';
+  if (cs.includes('veterano') && threatenedCol(col) && mine.filter(x => x.skill === 'veterano').length < 2) return 'veterano';
+  if (cs.includes('esploratore') && !mine.some(x => x.skill === 'esploratore') && S.map.some(t => t.ruin)) return 'esploratore';
+  return null;
+}
+function aiSchool(col: Colony) {
+  if (!schoolLevel(col)) return;
+  const ws = colWorkers(col), students = ws.filter(isStudent);
+  if (students.length >= (ws.length >= 10 ? 2 : 1) || ws.length < 5) return;
+  // prima chi non ha un mestiere, poi gli esperti
+  for (const u of ws.slice().sort((a, b) => (a.skill ? 1 : 0) - (b.skill ? 1 : 0))) {
+    if (isStudent(u)) continue;
+    const cs = coursesFor(col, u).map(c => c.to);
+    if (!cs.length) continue;
+    const to = chooseCourse(col, u, cs);
+    if (!to) continue;
+    u.job = { k: 'b', b: 'scuola' };
+    setCourse(col, u, to); aiStats.students++;
+    return;
+  }
+}
+/** Gli specialisti escono dalla colonia per il loro compito; le milizie montano a cavallo se ci sono cavalli. */
+function aiSpecialists(col: Colony) {
+  const f = col.own as Company;
+  for (const u of colWorkers(col)) {
+    if (isStudent(u)) continue;
+    const goMission = u.skill === 'missionario' && S.villages.some(v => !v.mission && dist(v.c, v.r, col.c, col.r) <= 12);
+    const goExplore = u.skill === 'esploratore' && S.map.some(t => t.ruin) && !S.units.some(x => x.own === f && x.skill === 'esploratore' && !x.inColony);
+    if ((goMission || goExplore) && colWorkers(col).length > 2) {
+      u.inColony = 0; u.job = null; u.c = col.c; u.r = col.r; u.mp = 0;
+      if ((col.store.cavalli || 0) >= HORSES_PER_RIDER + 4) mountUnit(u);
+    }
+  }
+  for (const u of mapUnitsAt(col.c, col.r)) if (u.own === f && u.armed && !u.mounted && (col.store.cavalli || 0) >= HORSES_PER_RIDER + 4) mountUnit(u);
+}
+function aiSpecialistUnit(u: Unit, f: Company): boolean {
+  if (u.skill === 'missionario' && !u.armed) {
+    const v = S.villages.filter(x => !x.mission).sort((a, b) => ((b.ten[f] || 0) - dist(b.c, b.r, u.c, u.r) * 3) - ((a.ten[f] || 0) - dist(a.c, a.r, u.c, u.r) * 3))[0];
+    if (v && aiGo(u, v.c, v.r)) return true;
+  }
+  if (u.skill === 'esploratore' && !u.armed) {
+    let best: [number, number] | null = null, bd = 1e9;
+    for (let i = 0; i < S.map.length; i++) if (S.map[i].ruin) { const c = i % W, r = (i / W) | 0, d = dist(c, r, u.c, u.r); if (d < bd && d <= 25) { bd = d; best = [c, r]; } }
+    if (best && aiGo(u, best[0], best[1])) return true;
+  }
+  return false;
 }

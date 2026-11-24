@@ -1,5 +1,6 @@
 // Esplorazione e missioni: esperti che insegnano nei villaggi, tesori dimenticati.
-import { W, H, TERR, SKILL, GN } from './data';
+import { W, H, TERR, SKILL, GN, FACT } from './data';
+import type { Company } from './data';
 import { nbrs, dist, inb, idx, type Pt } from './hex';
 import { S, T, colonyAt, villageAt, log, unitName, revealRadius, killUnit, type Unit, type Village } from './state';
 import { emit } from './events';
@@ -12,10 +13,14 @@ export const isScout = (u: Unit) => u.skill === 'esploratore' || !!u.mounted;
 /** Può insegnare chi ha un mestiere da insegnare (non l'esploratore). */
 export const canTeach = (u: Unit, v: Village) => u.own === 'p' && u.type === 'colono' && !!u.skill && !['esploratore', 'veterano', 'missionario'].includes(u.skill) && !u.armed && !v.taught;
 /** Un missionario fonda una missione in un villaggio che non ne ha ancora una. */
-export const canFoundMission = (u: Unit, v: Village) => u.own === 'p' && u.skill === 'missionario' && !u.armed && !v.mission;
+export const canFoundMission = (u: Unit, v: Village) => u.own !== 'n' && u.skill === 'missionario' && !u.armed && !v.mission;
+/** Chi ha la missione nel villaggio (i salvataggi vecchi hanno solo missioni del giocatore). */
+export const missionOwner = (v: Village): Company | null => v.mission ? (v.missionBy ?? 'p') : null;
 export function foundMission(u: Unit, v: Village) {
-  v.mission = 1; v.visited = 1; v.ten.p = Math.max(0, v.ten.p - 30);
-  log('Il missionario fonda una missione al villaggio di ' + v.name + ': da ora i rapporti resteranno distesi.', v.c, v.r);
+  const f = u.own as Company;
+  v.mission = 1; v.missionBy = f; v.ten[f] = Math.max(0, (v.ten[f] || 0) - 30);
+  if (f === 'p') { v.visited = 1; log('Il missionario fonda una missione al villaggio di ' + v.name + ': da ora i rapporti resteranno distesi.', v.c, v.r); }
+  else if (T(v.c, v.r).seen) log(FACT[f].n + ' fonda una missione al villaggio di ' + v.name + '.', v.c, v.r);
   killUnit(u);
 }
 
