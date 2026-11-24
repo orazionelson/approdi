@@ -30,3 +30,24 @@ export function landBot() {
   const f = S.units.find(u => u.own === 'p' && u.type === 'colono' && u.c === c && u.r === r && !u.aboard);
   if (f) startFounding(f);
 }
+
+/** Una casella costiera dove si può fondare, con l'acqua vicina. */
+export function coastalSite(): [number, number, [number, number]] {
+  const ship = S.units.find(u => u.type === 'nave' && u.own === 'p')!;
+  let best: [number, number, [number, number]] | null = null, bd = 1e9;
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const t = T(c, r);
+    if (TERR[t.t].water || t.t === 'emporio') continue;
+    const w = nbrs(c, r).find(([a, b]) => TERR[T(a, b).t].water); if (!w) continue;
+    const fake = { type: 'colono', own: 'p', c, r, mp: 1, aboard: 0, inColony: 0, armed: 0 } as never;
+    if (canFound(fake)) continue;
+    const d = dist(ship.c, ship.r, c, r); if (d < bd) { bd = d; best = [c, r, w]; }
+  }
+  return best!;
+}
+/** Esegue fn con Math.random che restituisce, in ordine, i valori dati (poi l'ultimo, ripetuto). */
+export function withRandom<X>(values: number[], fn: () => X): X {
+  const real = Math.random; let i = 0;
+  Math.random = () => values[Math.min(i++, values.length - 1)];
+  try { return fn(); } finally { Math.random = real; }
+}

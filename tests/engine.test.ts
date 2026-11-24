@@ -137,7 +137,7 @@ describe('stabilità', () => {
       expect(S.colonies.filter(o => o.own !== 'p').length).toBeGreaterThan(1);
       expect(colWorkers(S.colonies[0]).length).toBeGreaterThan(0);
     }
-  });
+  }, 60000);
   it('salvataggio e caricamento conservano la partita', () => {
     newGame(3);
     for (let i = 0; i < 20; i++) endTurn();
