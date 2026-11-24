@@ -122,7 +122,7 @@ export const RIVALS: Rival[] = ['r1', 'r2'];
  */
 export const DIFF = [
   { n: 'Facile', d: 'Rivali più lenti e pacifici, più oro all’inizio', food: 0, auto: .5, rel: .3, gold: 150, buyAssi: false, myGold: 450, warAt: 0, navy: 0 },
-  { n: 'Normale', d: 'La sfida pensata per il gioco', food: 1, auto: .65, rel: .35, gold: 200, buyAssi: true, myGold: 300, warAt: 6, navy: 1 },
+  { n: 'Normale', d: 'La sfida pensata per il gioco', food: 1, auto: .68, rel: .35, gold: 200, buyAssi: true, myGold: 300, warAt: 6, navy: 1 },
   { n: 'Difficile', d: 'Rivali più rapidi, ricchi e suscettibili', food: 2, auto: .64, rel: .5, gold: 350, buyAssi: true, myGold: 300, warAt: 18, navy: 1.6 },
 ] as const;
 export const COMPANIES: Company[] = ['p', 'r1', 'r2'];
