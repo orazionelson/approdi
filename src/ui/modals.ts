@@ -7,7 +7,8 @@ import { calcColony, centerOut, capOf, workerTileOut, goodsOfTile, bldWorkers, b
 import { foreignAt, navalTarget, ownerOf, odds, attackStr, defenseOf, isArmedU, relLabel, PEACE_COST } from '../engine/combat';
 import { ui, portShip, portShips } from './state';
 import { sceneHTML, resetLand, yardHTML, dockLevel } from './scene';
-import { buildingArt } from '../render/art';
+import { manualHTML } from './manual';
+import { buildingArt, artUrl } from '../render/art';
 import { coursesFor, schoolLevel, LEVEL_NAME } from '../engine/school';
 import { $, esc, sw, yieldsText, dotColor, skillDesc } from './hud';
 
@@ -23,7 +24,8 @@ export function renderModal() {
   switch (ui.modal) {
     case 'colony': { const col = C(ui.modalArg as number); if (col && col.own === 'p') h = ui.colonyView === 'scena' ? sceneHTML(col) : colonyHTML(col); else { closeModal(); return; } break; }
     case 'market': { const s = U(ui.modalArg as number); if (s) h = marketHTML(s); break; }
-    case 'help': case 'intro': h = helpHTML(ui.modal === 'intro'); break;
+    case 'intro': h = introHTML(); break;
+    case 'help': case 'manual': h = manualHTML(ui.manualPage); break;
     case 'diplo': h = diploHTML(); break;
     case 'attack': h = attackHTML(); break;
     case 'tax': h = taxHTML(); break;
@@ -140,28 +142,14 @@ function marketHTML(ship: Unit) {
   h += `</div>${full ? '<p class="neg">Stive piene: libera spazio per imbarcare altri coloni.</p>' : ''}<p class="meta">Ogni recluta alza il prezzo delle successive di 40 oro.</p></div></div></div>`;
   return h;
 }
-function helpHTML(intro: boolean) {
-  return `<div class="dlg narrow"><h1>${intro ? 'Approdi' : 'Come si gioca'}</h1>
-  ${intro ? `<p class="meta">Difficoltà: ${DIFF[S.diff ?? 1].n}. Si cambia da Menu → Nuova partita.</p>` : ''}
-  ${intro ? '<p>La Compagnia delle Rotte vi ha portati ai margini di un arcipelago sconosciuto. Fondate colonie, fatele crescere e commerciate, finché le colonie potranno governarsi da sole. Altre due compagnie hanno lo stesso obiettivo.</p>' : ''}
-  <p><b>Obiettivo.</b> Raccogliete ${GOAL} punti di <b>autonomia</b>. Li produce la Sala del Consiglio di ogni colonia (50 assi per costruirla). Ogni 100 punti la decima della Compagnia cala del 5%.</p>
-  <p><b>Muovere.</b> Tocca un’unità, poi la casella di destinazione: la rotta viene calcolata da sola, anche su più turni. I numeri gialli indicano in che turno si arriva. Un colono sale su una nave toccandola dalla costa e sbarca toccando la terra vicina.</p>
-  <p><b>Colonie.</b> Un colono a terra apre un cantiere, ad almeno 3 caselle da un’altra colonia: lavora per un turno e al turno dopo la colonia è pronta. Ogni colono mangia 2 cibo e lavora un terreno vicino o un edificio. Per pescare nei tratti di mare serve un molo. Con ${GROW} cibo in scorta nasce un nuovo colono. Gli esperti producono il doppio nel loro mestiere.</p>
-  <p><b>Merci.</b> Legname, minerale e fibra diventano assi, attrezzi e tessuti nelle botteghe. Le assi servono a costruire; tessuti e attrezzi rendono di più all’Emporio. Il magazzino tiene 100 unità per merce: l’eccesso si perde.</p>
-  <p><b>Esplorare.</b> I villaggi del Popolo delle Maree insegnano mestieri e fanno doni. Le rovine possono nascondere oro, naufraghi o mappe.</p>
-  <p><b>La Compagnia.</b> Ogni 12 turni la Compagnia propone di alzare la decima: potete accettare o presentare una rimostranza dal Consiglio, che la blocca ma fa salire la tensione. Con la tensione alta arrivano ispezioni con multe, la sospensione delle reclute e sequestri sulle vendite; un tributo la abbassa. Gli acquisti all’Emporio costano sempre di più: il ricarico cresce col tempo e con quanto comprate, quindi conviene produrre assi, attrezzi e cavalli nelle colonie.</p>
-  <p><b>Autogoverno.</b> Con almeno ${INDEP_AUTO} di autonomia e rapporti tesi con la Compagnia potete dichiarare l’autogoverno dal pannello Diplomazia, senza aspettare la Carta. L’Emporio chiude e la Compagnia manda ondate di soldati veterani e vascelli: vincete quando l’ultima ondata è respinta, nessun soldato della Compagnia resta a terra e avete ripreso le colonie che vi ha tolto.</p>
-  <p><b>Rivali.</b> Casa Velmar e la Lega di Ostro colonizzano le stesse terre e puntano alla stessa Carta: se ci arrivano prima, perdete. Fondare colonie vicino alle loro peggiora i rapporti, fino alla guerra. Dal pannello Diplomazia potete dichiarare guerra o comprare la pace.</p>
-  <p><b>Nativi.</b> Ogni colonia vicina a un villaggio ne aumenta la tensione. Oltre la soglia «Irritati» i guerrieri razziano merci o incendiano edifici. I doni (100 oro, dal pannello Diplomazia) calmano gli animi.</p>
-  <p><b>Esploratori e cavalli.</b> L’esploratore si muove di una casella in più e vede più lontano; nelle rovine trova sempre qualcosa e i villaggi gli affidano doni migliori, a volte la mappa di un tesoro. I cavalli si comprano all’Emporio e, in una colonia con la Scuderia, si moltiplicano usando il cibo in avanzo. Con 25 cavalli qualunque colono monta in sella: una casella in più, vista più ampia, e una milizia a cavallo combatte con forza 3.</p>
-  <p><b>Paludi e deserti.</b> Le paludi rendono poco, ma un agronomo può bonificarle in 4 turni trasformandole in prateria. Il deserto non produce nulla, però chi lo attraversa per primo può trovare un tesoro sepolto nella sabbia.</p>
-  <p><b>Scuola.</b> Nella Scuola un colono senza mestiere studia 4 turni e diventa esperto nel mestiere che scegliete. Con il Collegio un esperto può diventare veterano (combatte meglio) o esploratore in 6 turni, e un agricoltore può diventare agronomo, capace di bonificare le paludi; con l’Accademia oratore o missionario in 8. Il missionario fonda una missione in un villaggio, che da allora resta amico e manda doni.</p>
-  <p><b>Mastri, porto e cantiere navale.</b> Al Collegio un falegname può diventare maestro d’ascia e un fabbro mastro fabbro. Con entrambi in colonia il molo si amplia in porto (pesca più ricca, ripara le navi) e poi in cantiere navale, dove si varano due navi nuove. Il <b>mercantile</b> (2 stive, veloce) porta merci e coloni tra le colonie e li sbarca su qualunque costa, ma non va all’Emporio. Il <b>vascello</b> (2 stive, solo milizie) attacca le navi nemiche e bombarda le colonie della costa; le milizie a bordo possono attaccare direttamente da lì. Una nave sconfitta perde il carico e ripara per 4 turni nel porto più vicino; se la compagnia non ha porti, affonda (il veliero ripara all’Emporio).</p>
-  <p><b>Insegnare ai villaggi.</b> Un esperto che entra in un villaggio vi resta tre turni a insegnare il suo mestiere. Poi torna, la tensione cala e il villaggio vi ringrazia con oro, pellicce o la mappa di un tesoro dimenticato.</p>
-  <p><b>Difesa.</b> Un colono fuori dalle mura si arma con 50 attrezzi e diventa milizia (forza 2). Una colonia senza milizie resiste con forza 1, la palizzata raddoppia la difesa. Colline, foreste e paludi danno +50% a chi difende, le montagne +100%. Una colonia senza difensori sconfitta passa al vincitore.</p>
-  <p><b>Suoni.</b> Musica ed effetti si accendono e si spengono separatamente dal Menu.</p>
-  <p class="meta">Tasti: N prossima unità · F fonda · S riposa · D diplomazia · Invio fine turno · Esc chiudi. La partita si salva da sola a ogni turno, solo in questo browser.</p>
-  <div style="display:flex;justify-content:flex-end"><button class="btn primary" data-act="close">${intro ? 'Salpa' : 'Chiudi'}</button></div></div>`;
+/** Il benvenuto della prima partita: due righe e la strada per il manuale. */
+function introHTML() {
+  const hero = artUrl('luoghi/colonia_3');
+  return `<div class="dlg narrow intro">${hero ? `<img class="intro-img" src="${hero}" alt="">` : ''}<h1>Approdi</h1>
+  <p>La Compagnia delle Rotte vi ha portati ai margini di un arcipelago sconosciuto, con il veliero Gabbiano e tre coloni. Le terre emerse sono a est.</p>
+  <p>Fondate colonie, fatele crescere e commerciate, finché potranno governarsi da sole: servono ${GOAL} punti di autonomia, prima delle due compagnie rivali.</p>
+  <p class="meta">Difficoltà: ${DIFF[S.diff ?? 1].n}. Si cambia da Menu → Nuova partita.</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="man" data-p="primi">Leggi il manuale</button><button class="btn primary" data-act="close">Salpa</button></div></div>`;
 }
 function attackHTML() {
   const p = ui.pending, u = p ? U(p.uid) : undefined, f = p && u ? navalTarget(u, p.c, p.r) ?? foreignAt(p.c, p.r, 'p') : null;

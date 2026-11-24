@@ -114,6 +114,31 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
+  it('manuale: dal Menu, tutti i capitoli con le loro illustrazioni, anche con le frecce', async () => {
+    const { page, errors } = await open(null);
+    await page.click('text=Salpa');
+    await page.click('#bMenu'); await page.click('#mHelp');
+    await page.waitForSelector('.manual');
+    const chapters = await page.locator('.mnav [data-act="man"]').evaluateAll(els => els.map(e => (e as unknown as { dataset: { p: string } }).dataset.p));
+    expect(chapters.length).toBeGreaterThanOrEqual(10);
+    for (const c of chapters) {
+      await page.click(`.mnav [data-p="${c}"]`);
+      await page.locator('.mbody h2').waitFor();
+      // ogni illustrazione deve caricarsi davvero
+      const broken = await page.locator('.mbody img').evaluateAll(async imgs => {
+        await Promise.all(imgs.map(i => (i as unknown as { decode(): Promise<void> }).decode().catch(() => undefined)));
+        return imgs.filter(i => !(i as unknown as { naturalWidth: number }).naturalWidth).length;
+      });
+      expect(broken, 'immagini mancanti nel capitolo ' + c).toBe(0);
+    }
+    await page.click('.mnav [data-p="benvenuti"]');
+    await page.keyboard.press('ArrowRight');
+    expect(await page.locator('.mnav .on').getAttribute('data-p')).toBe(chapters[1]);
+    await page.keyboard.press('Escape');
+    expect(await page.locator('.manual').count()).toBe(0);
+    expect(errors).toEqual([]);
+  }, 60000);
+
   it('salvataggio e caricamento dal menu', async () => {
     const { page, errors } = await open(saveColony().save);
     for (let i = 0; i < 3; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(60); }

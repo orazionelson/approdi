@@ -3,7 +3,7 @@ import type { Pt } from '../engine/hex';
 import { S, U, type Unit, type Colony } from '../engine/state';
 
 export type Selection = { kind: 'unit'; id: number } | { kind: 'colony'; id: number } | { kind: 'tile'; c: number; r: number } | null;
-export type ModalKind = 'colony' | 'market' | 'help' | 'intro' | 'new' | 'win' | 'lose' | 'diplo' | 'attack' | 'tax' | 'indep' | null;
+export type ModalKind = 'colony' | 'market' | 'help' | 'intro' | 'new' | 'win' | 'lose' | 'diplo' | 'attack' | 'tax' | 'indep' | 'manual' | null;
 
 export const ui = {
   sel: null as Selection,
@@ -15,6 +15,8 @@ export const ui = {
   pending: null as { uid: number; c: number; r: number } | null,
   /** lotto aperto nella scena della colonia */
   plot: null as import('../engine/data').BuildingKey | null,
+  /** capitolo aperto nel manuale */
+  manualPage: (() => { try { return localStorage.getItem('approdi.manuale') || 'benvenuti'; } catch { return 'benvenuti'; } })() as import('./manual').Chapter,
   /** nave scelta in porto per caricare e scaricare */
   dockShip: null as number | null,
   /** scena illustrata o vista elenco */

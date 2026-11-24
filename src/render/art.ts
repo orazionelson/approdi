@@ -18,12 +18,15 @@ const imgs = new Map<string, HTMLImageElement>();
 const keyUrl = new Map<string, string>();
 for (const [path, url] of Object.entries(urls)) keyUrl.set(path.replace(/^\/art\//, '').replace(/\.(png|webp)$/i, '').toLowerCase(), url);
 /** Indirizzo dell'immagine di una figura, scelta come sulla mappa (varianti e figure di riserva comprese). */
-export function personArtUrl(u: Unit): string | null {
-  const kind = u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono');
-  const FB: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore', agronomo: 'agricoltore', maestro_ascia: 'falegname', mastro_fabbro: 'fabbro' };
-  const pickVar = (base: string) => { const l = [base, ...[2, 3, 4, 5, 6, 7, 8, 9].map(i => base + '_' + i)].filter(k => keyUrl.has(k)); return l.length ? l[Math.abs(u.id | 0) % l.length] : null; };
-  const k = pickVar('personaggi/' + kind) ?? (FB[kind] ? pickVar('personaggi/' + FB[kind]) : null) ?? pickVar('personaggi/colono');
+const FIG_FALLBACK: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore', agronomo: 'agricoltore', maestro_ascia: 'falegname', mastro_fabbro: 'fabbro', cavaliere_armato: 'milizia', cavaliere: 'colono' };
+/** Illustrazione di un tipo di figura (mestiere, milizia, guerriero...), scegliendo una variante con seed. */
+export function figureUrl(kind: string, seed = 0): string | null {
+  const pickVar = (base: string) => { const l = [base, ...[2, 3, 4, 5, 6, 7, 8, 9].map(i => base + '_' + i)].filter(k => keyUrl.has(k)); return l.length ? l[Math.abs(seed | 0) % l.length] : null; };
+  const k = pickVar('personaggi/' + kind) ?? (FIG_FALLBACK[kind] ? pickVar('personaggi/' + FIG_FALLBACK[kind]) : null) ?? pickVar('personaggi/colono');
   return k ? keyUrl.get(k)! : null;
+}
+export function personArtUrl(u: Unit): string | null {
+  return figureUrl(u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono'), u.id);
 }
 export const artUrl = (key: string) => keyUrl.get(key) ?? null;
 /** Illustrazione della nave: quella del suo tipo, o il veliero finché manca. */

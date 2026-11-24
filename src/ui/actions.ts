@@ -14,6 +14,7 @@ import { setCourse } from '../engine/school';
 import { animateScene } from './scene';
 import { startDrain } from '../engine/missions';
 import { acceptTax, protestTax, payTribute, declareIndependence } from '../engine/company';
+import { CHAPTERS } from './manual';
 import { play, audio, setMusic, setSfx, unlockAudio } from '../audio/sound';
 import { settings, setSeaAnim } from '../render/terrain';
 import { ui, selUnit, portShip } from './state';
@@ -185,6 +186,14 @@ export function initActions() {
       case 'taxno': { const err = protestTax(); if (err) toast(err); else { play('war', .4); if (ui.modal === 'tax') closeModal(); } refresh(); renderLog(); break; }
       case 'indep': openModal('indep'); break;
       case 'doindep': { const err = declareIndependence(); if (err) toast(err); else { play('war'); closeModal(); } refresh(); renderLog(); break; }
+      case 'man': {
+        ui.manualPage = el.dataset.p as typeof ui.manualPage;
+        try { localStorage.setItem('approdi.manuale', ui.manualPage); } catch { /* ignora */ }
+        if (ui.modal !== 'manual') openModal('manual'); else renderModal();
+        document.querySelector('.manual .mbody')?.scrollTo(0, 0);
+        document.querySelector<HTMLElement>('.manual .mnav .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        break;
+      }
       case 'tribute': { const err = payTribute(); if (err) toast(err); else play('coin'); refresh(); renderLog(); break; }
       case 'gift': { const err = giftVillage(el.dataset.v!); if (err) toast(err); refresh(); break; }
       case 'doattack': {
@@ -202,6 +211,11 @@ export function initActions() {
       else { ui.sel = null; refresh(); }
       closeMenu(); return;
     }
+    if (ui.modal === 'manual' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      const i = CHAPTERS.findIndex(c => c[0] === ui.manualPage), n = CHAPTERS[i + (e.key === 'ArrowRight' ? 1 : -1)];
+      if (n) document.querySelector<HTMLElement>(`.manual [data-act="man"][data-p="${n[0]}"]`)?.click();
+      return;
+    }
     if (ui.modal) return;
     const su = selUnit();
     if (e.key === 'Enter') { e.preventDefault(); endTurnUI(); }
@@ -217,7 +231,7 @@ export function initActions() {
   $('bNext').onclick = () => { selectNext(false); refresh(); };
   $('bDip').onclick = () => { closeMenu(); openModal('diplo'); };
   $('bMenu').onclick = e => { e.stopPropagation(); const m = $('menu'); m.hidden = !m.hidden; $('bMenu').setAttribute('aria-expanded', String(!m.hidden)); };
-  $('mHelp').onclick = () => { closeMenu(); openModal('help'); };
+  $('mHelp').onclick = () => { closeMenu(); openModal('manual'); };
   $('mSave').onclick = () => { closeMenu(); save(false); };
   $('mLoad').onclick = () => { closeMenu(); if (load()) { refresh(); renderLog(); toast('Partita caricata.'); } else toast('Nessun salvataggio trovato in questo browser.'); };
   $('mNew').onclick = () => { closeMenu(); openModal('new'); };
