@@ -439,3 +439,24 @@ describe('mastri, porto e cantiere navale', () => {
     expect(canEnter(s, S.emporio[0], S.emporio[1], true)).toBe(true);
   });
 });
+
+import { rivalsTurn } from '../src/engine/ai';
+describe('flotta delle compagnie rivali', () => {
+  it('in guerra il vascello rivale attacca la vostra nave vicina; in pace no', () => {
+    const { c, r, w } = port();
+    const mine = S.units.find(u => u.type === 'nave' && u.own === 'p')!;
+    mine.c = w[0]; mine.r = w[1];
+    const e = nbrs(w[0], w[1]).find(([a, b]) => TERR[T(a, b).t].water && !(a === c && b === r))!;
+    const v = addUnit('nave', e[0], e[1], null, 'r1', 'vascello');
+    S.fac.r1.war = 0; S.fac.r1.rel = 80;
+    rivalsTurn();
+    expect(mine.dmg).toBeFalsy();
+    v.c = e[0]; v.r = e[1];
+    S.fac.r1.war = 1; S.fac.r1.rel = 10;
+    const rnd = Math.random; Math.random = () => 0.01;
+    try { rivalsTurn(); } finally { Math.random = rnd; }
+    // il veliero sconfitto ripara all'Emporio
+    expect(mine.dmg).toBeGreaterThan(0);
+    expect([mine.c, mine.r]).toEqual(S.emporio);
+  });
+});

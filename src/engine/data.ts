@@ -118,11 +118,12 @@ export const RIVALS: Rival[] = ['r1', 'r2'];
  * food = cibo in più per colonia rivale a turno · auto = moltiplicatore dell'autonomia rivale
  * rel = quanto peggiorano i rapporti a turno se avete colonie vicine · gold = oro iniziale dei rivali
  * buyAssi = i rivali comprano assi per costruire il Consiglio · warAt = sotto questi rapporti un rivale dichiara guerra (0 = mai)
+ * navy = materiali che la casa madre manda ogni turno alla colonia rivale con i due mastri, per porto, cantiere e vascelli (0 = niente flotta da guerra)
  */
 export const DIFF = [
-  { n: 'Facile', d: 'Rivali più lenti e pacifici, più oro all’inizio', food: 0, auto: .5, rel: .3, gold: 150, buyAssi: false, myGold: 450, warAt: 0 },
-  { n: 'Normale', d: 'La sfida pensata per il gioco', food: 1, auto: .65, rel: .35, gold: 200, buyAssi: true, myGold: 300, warAt: 6 },
-  { n: 'Difficile', d: 'Rivali più rapidi, ricchi e suscettibili', food: 2, auto: .64, rel: .5, gold: 350, buyAssi: true, myGold: 300, warAt: 18 },
+  { n: 'Facile', d: 'Rivali più lenti e pacifici, più oro all’inizio', food: 0, auto: .5, rel: .3, gold: 150, buyAssi: false, myGold: 450, warAt: 0, navy: 0 },
+  { n: 'Normale', d: 'La sfida pensata per il gioco', food: 1, auto: .65, rel: .35, gold: 200, buyAssi: true, myGold: 300, warAt: 6, navy: 1 },
+  { n: 'Difficile', d: 'Rivali più rapidi, ricchi e suscettibili', food: 2, auto: .64, rel: .5, gold: 350, buyAssi: true, myGold: 300, warAt: 18, navy: 1.6 },
 ] as const;
 export const COMPANIES: Company[] = ['p', 'r1', 'r2'];
 
