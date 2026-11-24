@@ -33,9 +33,9 @@ export function load(): boolean {
   if (u) centerOn(u.c, u.r);
   return true;
 }
-export function startNewGame() {
+export function startNewGame(diff = 1) {
   closeModal();
-  const ship = newGame();
+  const ship = newGame(undefined, diff);
   ui.sel = { kind: 'unit', id: ship.id }; ui.picked = null;
   centerOn(ship.c + (view.w < 720 ? 2 : 6), ship.r);
   save(true); refresh(); renderLog();
@@ -154,7 +154,7 @@ export function initActions() {
       case 'market': if (su) { play('coin'); openModal('market', su.id); } break;
       case 'diplo': openModal('diplo'); break;
       case 'close': closeModal(); refresh(); break;
-      case 'donew': startNewGame(); openModal('intro'); break;
+      case 'donew': startNewGame(el.dataset.d ? +el.dataset.d : (S.diff ?? 1)); openModal('intro'); break;
       case 'pick': e.stopPropagation(); ui.picked = ui.picked === id ? null : id; renderModal(); break;
       case 'unpick': ui.picked = null; renderModal(); break;
       case 'tile': case 'bld': {

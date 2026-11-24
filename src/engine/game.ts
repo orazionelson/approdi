@@ -1,5 +1,5 @@
 // Ciclo di gioco: nuova partita, fine turno, salvataggi.
-import { GOODS, GOAL, GROW, GN, BASEP, RIVALS, TERR } from './data';
+import { GOODS, GOAL, GROW, GN, BASEP, RIVALS, TERR, DIFF } from './data';
 import { idx } from './hex';
 import type { Good, Rival } from './data';
 import { genMap } from './mapgen';
@@ -15,15 +15,16 @@ import { emit } from './events';
 
 export const SAVE_VERSION = 3;
 
-export function newGame(seed?: number) {
+export function newGame(seed?: number, diff = 1) {
+  const D = DIFF[diff] ?? DIFF[1];
   seed = seed ?? (Math.random() * 1e9 | 0);
   const g = genMap(seed);
   const market = {} as Record<Good, number>;
   for (const k of GOODS) market[k] = BASEP[k];
   setState({
-    v: SAVE_VERSION, seed, turn: 1, gold: 300, auto: 0, taxBase: 5, map: g.map, villages: g.villages, emporio: g.emporio,
+    v: SAVE_VERSION, seed, turn: 1, gold: D.myGold, auto: 0, taxBase: 5, map: g.map, villages: g.villages, emporio: g.emporio,
     colonies: [], units: [], market, nextId: 1, log: [], nameIdx: 0, recruits: 0, won: 0, over: 0,
-    fac: { r1: { gold: 200, auto: 0, rel: 60, war: 0 }, r2: { gold: 200, auto: 0, rel: 60, war: 0 } },
+    fac: { r1: { gold: D.gold, auto: 0, rel: 60, war: 0 }, r2: { gold: D.gold, auto: 0, rel: 60, war: 0 } }, diff,
   });
   const [sc, sr] = g.start;
   const ship = addUnit('nave', sc, sr);
@@ -39,7 +40,7 @@ function produce() {
   for (const col of S.colonies) {
     const r = calcColony(col), mine = col.own === 'p', L = (m: string) => { if (mine) log(m, col.c, col.r); };
     for (const g of GOODS) col.store[g] = (col.store[g] || 0) + r.net[g];
-    if (mine) S.auto += r.auto; else if (col.own !== 'n') { S.fac[col.own as Rival].auto += r.auto; col.store.cibo += 2; }
+    if (mine) S.auto += r.auto; else if (col.own !== 'n') { const D = DIFF[S.diff ?? 1]; S.fac[col.own as Rival].auto += r.auto * D.auto; col.store.cibo += D.food; }
     if (col.store.cibo < 0) {
       col.store.cibo = 0;
       const ws = colWorkers(col);

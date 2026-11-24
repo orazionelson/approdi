@@ -38,6 +38,8 @@ export interface GameState {
   map: Tile[]; villages: Village[]; emporio: Pt; colonies: Colony[]; units: Unit[];
   market: Record<Good, number>; nextId: number; log: LogEntry[]; nameIdx: number; recruits: number;
   won: number; over: number; fac: Record<Rival, Faction>;
+  /** difficoltà: 0 facile, 1 normale, 2 difficile */
+  diff?: number;
 }
 
 export let S: GameState = null as unknown as GameState;

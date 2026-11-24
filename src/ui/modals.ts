@@ -1,5 +1,5 @@
 // Finestre: colonia, Emporio, diplomazia, attacco, aiuto, fine partita.
-import { GOAL, GROW, HOLDS, GOODS, GN, TERR, BLD, SKILL, SKILL_KEYS, BASEP, FACT, RIVALS, BUILDING_KEYS, mood } from '../engine/data';
+import { DIFF, GOAL, GROW, HOLDS, GOODS, GN, TERR, BLD, SKILL, SKILL_KEYS, BASEP, FACT, RIVALS, BUILDING_KEYS, mood } from '../engine/data';
 import { inb, ndir } from '../engine/hex';
 import { S, T, U, C, villageAt, mapUnitsAt, shipAt, passengers, holdsUsed, roomFor, unitName, colWorkers, effTax, sellP, buyP, colonistPrice, expertPrice, type Unit, type Colony } from '../engine/state';
 import { calcColony, centerOut, capOf, workerTileOut, goodsOfTile, bldWorkers, canAfford, tname } from '../engine/colony';
@@ -25,7 +25,7 @@ export function renderModal() {
     case 'help': case 'intro': h = helpHTML(ui.modal === 'intro'); break;
     case 'diplo': h = diploHTML(); break;
     case 'attack': h = attackHTML(); break;
-    case 'new': h = `<div class="dlg narrow"><h1>Nuova partita</h1><p>La partita in corso verrà sostituita. Il salvataggio automatico verrà sovrascritto al primo fine turno.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Annulla</button><button class="btn primary" data-act="donew">Inizia da capo</button></div></div>`; break;
+    case 'new': h = `<div class="dlg narrow"><h1>Nuova partita</h1><p>La partita in corso verrà sostituita. Scegliete la difficoltà:</p><div class="buildlist">${DIFF.map((d, i) => `<div class="buildrow"><div><b>${d.n}</b><small>${d.d}</small></div><button class="btn small ${i === 1 ? 'primary' : ''}" data-act="donew" data-d="${i}">Inizia</button></div>`).join('')}</div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" data-act="close">Annulla</button></div></div>`; break;
     case 'win': h = `<div class="dlg narrow"><h1>Carta d’Autonomia</h1><p>Al turno ${S.turn} le vostre colonie hanno raccolto ${S.auto} punti di autonomia. La Compagnia delle Rotte riconosce il vostro governo: le terre sono vostre.</p><p class="meta">Coloni: ${S.units.filter(u => u.type === 'colono' && u.own === 'p').length} · Colonie: ${S.colonies.filter(o => o.own === 'p').length} · Oro: ${S.gold}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Continua a giocare</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break;
     case 'lose': { const by = ui.modalArg as keyof typeof FACT | ''; h = `<div class="dlg narrow"><h1>${by ? 'Carta a ' + FACT[by].n : 'Fine della spedizione'}</h1><p>${by ? FACT[by].n + ' ha raccolto ' + GOAL + ' punti di autonomia prima di voi e ottiene la Carta. La partita è persa.' : 'Non vi restano né coloni né colonie. La partita è persa.'}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Guarda la mappa</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break; }
   }
@@ -133,6 +133,7 @@ function marketHTML(ship: Unit) {
 }
 function helpHTML(intro: boolean) {
   return `<div class="dlg narrow"><h1>${intro ? 'Approdi' : 'Come si gioca'}</h1>
+  ${intro ? `<p class="meta">Difficoltà: ${DIFF[S.diff ?? 1].n}. Si cambia da Menu → Nuova partita.</p>` : ''}
   ${intro ? '<p>La Compagnia delle Rotte vi ha portati ai margini di un arcipelago sconosciuto. Fondate colonie, fatele crescere e commerciate, finché le colonie potranno governarsi da sole. Altre due compagnie hanno lo stesso obiettivo.</p>' : ''}
   <p><b>Obiettivo.</b> Raccogliete ${GOAL} punti di <b>autonomia</b>. Li produce la Sala del Consiglio di ogni colonia (50 assi per costruirla). Ogni 100 punti la decima della Compagnia cala del 5%.</p>
   <p><b>Muovere.</b> Tocca un’unità, poi la casella di destinazione: la rotta viene calcolata da sola, anche su più turni. I numeri gialli indicano in che turno si arriva. Un colono sale su una nave toccandola dalla costa e sbarca toccando la terra vicina.</p>

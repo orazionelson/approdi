@@ -43,7 +43,7 @@ export function centerOut(col: Colony): GoodMap {
   return o;
 }
 export function bldRate(u: Unit, key: BuildingKey) {
-  const base = key === 'consiglio' ? 2 : 3;
+  const base = key === 'consiglio' ? 1 : 3;
   return u.skill && SKILL[u.skill].b === key ? base * 2 : base;
 }
 export const bldWorkers = (col: Colony, key: BuildingKey) => colWorkers(col).filter(u => u.job && u.job.k === 'b' && u.job.b === key);

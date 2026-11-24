@@ -9,7 +9,12 @@ npm install
 npm run dev        # server di sviluppo con ricarica automatica
 npm test           # test del motore di gioco (vitest)
 npm run build      # controllo dei tipi, build in un file unico, pagina da pubblicare
+npm run sprite     # prepara le immagini di art/originali
+SIM=1 SIM_N=24 SIM_DIFF=1 npx vitest run tests/bilancio.test.ts   # banco di prova del bilanciamento
 ```
+
+Il banco di prova gioca molte partite con un giocatore automatico guidato dalle stesse regole dell'IA e stampa,
+per ogni seme, quando ciascuna compagnia ottiene la Carta, colonie, popolazione, guerre e razzie.
 
 La build produce `dist/index.html`, che si apre direttamente dal disco, e `dist/approdi.html`, la stessa pagina senza lo scheletro HTML, per la pubblicazione.
 

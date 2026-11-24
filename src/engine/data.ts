@@ -41,7 +41,7 @@ export const BLD: Record<BuildingKey, BuildingDef> = {
   falegnameria: { n: 'Falegnameria', in: 'legno', out: 'assi', work: true, start: true, d: 'Legname → Assi' },
   fucina: { n: 'Fucina', in: 'minerale', out: 'attrezzi', work: true, start: true, d: 'Minerale → Attrezzi' },
   tessitoria: { n: 'Tessitoria', in: 'fibra', out: 'tessuti', work: true, start: true, d: 'Fibra → Tessuti' },
-  consiglio: { n: 'Sala del Consiglio', work: true, cost: { assi: 50 }, d: 'Produce Autonomia: 1 fissa + 2 per lavoratore' },
+  consiglio: { n: 'Sala del Consiglio', work: true, cost: { assi: 50 }, d: 'Produce Autonomia: 1 fissa + 1 per lavoratore (2 per un oratore)' },
   palizzata: { n: 'Palizzata', cost: { assi: 60 }, d: 'Raddoppia la difesa della colonia' },
   magazzino: { n: 'Magazzino', cost: { assi: 60 }, d: 'Capienza delle merci da 100 a 200' },
   molo: { n: 'Molo', cost: { assi: 40 }, d: 'Permette di pescare: senza molo i tratti di mare non si lavorano' },
@@ -87,6 +87,17 @@ export const FACT: Record<Owner, { n: string; col: string; names?: string[] }> =
   n: { n: 'Popolo delle Maree', col: '#8a5a33' },
 };
 export const RIVALS: Rival[] = ['r1', 'r2'];
+/**
+ * Livelli di difficoltà: aiuti alle compagnie rivali.
+ * food = cibo in più per colonia rivale a turno · auto = moltiplicatore dell'autonomia rivale
+ * rel = quanto peggiorano i rapporti a turno se avete colonie vicine · gold = oro iniziale dei rivali
+ * buyAssi = i rivali comprano assi per costruire il Consiglio · warAt = sotto questi rapporti un rivale dichiara guerra (0 = mai)
+ */
+export const DIFF = [
+  { n: 'Facile', d: 'Rivali più lenti e pacifici, più oro all’inizio', food: 0, auto: .5, rel: .3, gold: 150, buyAssi: false, myGold: 450, warAt: 0 },
+  { n: 'Normale', d: 'La sfida pensata per il gioco', food: 1, auto: .65, rel: .35, gold: 200, buyAssi: true, myGold: 300, warAt: 6 },
+  { n: 'Difficile', d: 'Rivali più rapidi, ricchi e suscettibili', food: 2, auto: .64, rel: .5, gold: 350, buyAssi: true, myGold: 300, warAt: 18 },
+] as const;
 export const COMPANIES: Company[] = ['p', 'r1', 'r2'];
 
 export const MOODS: [number, string, string][] = [[30, 'Sereni', 'pos'], [60, 'Inquieti', ''], [85, 'Irritati', 'warn'], [101, 'Ostili', 'neg']];
