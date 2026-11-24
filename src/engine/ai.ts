@@ -142,14 +142,17 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   if (threatened) wanted.push('palizzata');
   if (ownedWater >= 2 && calcColony(col).net.cibo < 3) wanted.push('molo');
   if (nearCap) wanted.push('magazzino');
-  if (ws.length >= 6) wanted.push('scuola');
-  if (ws.length >= 6 && calcColony(col).net.cibo >= 3) wanted.push('scuderia');
   // la colonia principale di ogni compagnia diventa il suo centro di studi
   const capital = S.colonies.filter(o => o.own === col.own).sort((a, b) => colWorkers(b).length - colWorkers(a).length)[0] === col;
+  if (ws.length >= 6 || (capital && ws.length >= 5)) wanted.push('scuola');
   if (col.b.scuola && (ws.length >= 7 || (capital && ws.length >= 6))) wanted.push('collegio');
   if (col.b.collegio && (ws.length >= 9 || (capital && ws.length >= 7))) wanted.push('accademia');
-  if (ws.length >= 6) wanted.push('officine');
+  // nella colonia principale si risparmia per gli edifici di studio prima di stalle e officine
+  const saving = capital && wanted.some(k => (k === 'scuola' || k === 'collegio' || k === 'accademia') && !col.b[k]);
+  if (ws.length >= 6 && calcColony(col).net.cibo >= 3) wanted.push('scuderia');
+  if (ws.length >= 6 && col.b.collegio) wanted.push('officine');
   for (const k of wanted) {
+    if (saving && (k === 'scuderia' || k === 'officine' || k === 'magazzino')) continue;
     if (!col.b[k] && canAfford(col, BLD[k].cost)) {
       for (const g in BLD[k].cost) col.store[g as Good] -= BLD[k].cost![g as Good]!;
       col.b[k] = 1;
