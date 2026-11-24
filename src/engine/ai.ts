@@ -487,7 +487,7 @@ function chooseCourse(col: Colony, u: Unit, cs: SkillKey[]): SkillKey | null {
 function aiSchool(col: Colony) {
   if (!schoolLevel(col)) return;
   const ws = colWorkers(col), students = ws.filter(isStudent);
-  if (students.length >= (ws.length >= 10 || col.b.collegio ? 2 : 1) || ws.length < 5) return;
+  if (students.length >= (ws.length >= 10 || col.b.collegio ? 2 : 1) || ws.length < (col.b.collegio ? 4 : 5)) return;
   // prima chi può diventare mastro, poi chi non ha un mestiere, poi gli altri esperti
   const rank = (u: Unit) => col.b.collegio && (u.skill === 'falegname' || u.skill === 'fabbro') ? -1 : u.skill ? 1 : 0;
   for (const u of ws.slice().sort((a, b) => rank(a) - rank(b))) {
