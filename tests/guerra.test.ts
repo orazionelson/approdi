@@ -5,7 +5,7 @@ import { S, addUnit, cmp, colWorkers } from '../src/engine/state';
 import { botTurn } from '../src/engine/ai';
 import { declareIndependence } from '../src/engine/company';
 import { on } from '../src/engine/events';
-import { landBot } from './bilancio.test';
+import { landBot } from './aiuti';
 // Banco di prova della guerra d'autogoverno: GUERRA=1 D=1 npx vitest run tests/guerra.test.ts
 // Dopo 120 turni del giocatore automatico ogni colonia riceve palizzata e due veterani, poi si dichiara l'autogoverno.
 describe.skipIf(!process.env.GUERRA)('guerra d\'autogoverno', () => it('con una difesa preparata', () => {

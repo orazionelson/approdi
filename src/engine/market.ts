@@ -20,7 +20,7 @@ export function buy(ship: Unit, g: Good, amount: number): string | null {
   const p = buyP(g);
   const amt = Math.min(amount, roomFor(ship, g), Math.floor(S.gold * 100 / p));
   if (amt <= 0) return 'Oro o spazio in stiva insufficiente.';
-  const cost = Math.ceil(amt / 100 * p);
+  const cost = Math.ceil(amt * p / 100);
   S.gold -= cost; ship.cargo![g] = (ship.cargo![g] || 0) + amt;
   S.market[g] = Math.min(BASEP[g] * 2, S.market[g] + BASEP[g] * .05 * amt / 100);
   addDependence(amt / 100 * 4);
@@ -54,7 +54,7 @@ export function aiSell(F: Wallet, ship: Unit, g: Good) {
 export function aiBuy(F: Wallet, ship: Unit, g: Good, amount: number) {
   const p = buyP(g, ship.own), amt = Math.min(amount, roomFor(ship, g), Math.floor(F.gold * 100 / p));
   if (amt < 10) return 0;
-  F.gold -= Math.ceil(amt / 100 * p); ship.cargo![g] = (ship.cargo![g] || 0) + amt;
+  F.gold -= Math.ceil(amt * p / 100); ship.cargo![g] = (ship.cargo![g] || 0) + amt;
   if (ship.own === 'p') addDependence(amt / 100 * 4);
   S.market[g] = Math.min(BASEP[g] * 2, S.market[g] + BASEP[g] * .05 * amt / 100);
   return amt;

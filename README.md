@@ -14,6 +14,22 @@ SIM=1 SIM_N=24 SIM_DIFF=1 npx vitest run tests/bilancio.test.ts   # banco di pro
 GUERRA=1 D=1 npx vitest run tests/guerra.test.ts                  # guerra d'autogoverno con una difesa preparata
 ```
 
+## Test
+
+- `tests/engine.test.ts`: regole del motore, una per una (colonie, scuola, navi, Compagnia, autogoverno, salvataggi).
+- `tests/invarianti.test.ts`: partite con azioni casuali del giocatore, mescolate al giocatore automatico. Dopo ogni
+  azione e a ogni turno controlla che lo stato resti coerente: niente numeri non validi, scorte e oro mai negativi,
+  unità solo dove possono stare, stive entro il limite, ogni colono con un lavoro valido, edifici con i loro requisiti,
+  salvataggi che si ricaricano identici. Ogni partita ha un seme, quindi un errore si rigioca uguale.
+
+```bash
+FUZZ_N=150 FUZZ_TURNS=220 npx vitest run tests/invarianti.test.ts   # giro lungo
+FUZZ_SEED=278165 FUZZ_DIFF=2 npx vitest run tests/invarianti.test.ts # rigioca una partita
+```
+
+Su GitHub, a ogni push su `main` e a ogni pull request, il workflow `Controlli` (`.github/workflows/ci.yml`) esegue
+controllo dei tipi, test e build.
+
 Il banco di prova gioca molte partite con un giocatore automatico guidato dalle stesse regole dell'IA e stampa,
 per ogni seme, quando ciascuna compagnia ottiene la Carta, colonie, popolazione, guerre e razzie.
 

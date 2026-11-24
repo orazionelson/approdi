@@ -142,15 +142,7 @@ export function bombard(col: Colony): string {
   const blds = (Object.keys(col.b) as BuildingKey[]).filter(k => BLD[k].cost);
   if (Math.random() < .4 && blds.length) {
     const k = blds[Math.floor(Math.random() * blds.length)];
-    // l'edificio che dipende da questo crolla con lui
-    for (const d of [k, ...(Object.keys(BLD) as BuildingKey[]).filter(x => BLD[x].requires === k)]) delete col.b[d];
-    if (k === 'molo') { delete col.b.porto; delete col.b.cantiere_navale; }
-    if (k === 'porto') delete col.b.cantiere_navale;
-    if (!col.b.cantiere_navale) col.yard = null;
-    for (const u of colWorkers(col)) {
-      const j = u.job;
-      if (j && ((j.k === 'b' && !col.b[j.b]) || (!col.b.molo && j.k === 't' && TERR[T(j.c, j.r).t].water))) { u.job = bestJob(col, u); if (!u.job) u.inColony = 0; }
-    }
+    demolish(col, k);
     return 'abbatte ' + BLD[k].n.toLowerCase();
   }
   const g = GOODS.reduce((a, b) => (col.store[b] || 0) > (col.store[a] || 0) ? b : a);
@@ -158,15 +150,28 @@ export function bombard(col: Colony): string {
   if (amt >= 10) { col.store[g] -= amt; return 'manda in fiamme ' + amt + ' ' + GN[g].toLowerCase(); }
   return 'colpisce solo le mura';
 }
+/**
+ * Distrugge un edificio e, a catena, quelli che ne dipendono (la Scuola si porta via Collegio e Accademia,
+ * il molo porto e cantiere). Chi lavorava lì, o pescava senza più molo, cerca un altro lavoro.
+ */
+export function demolish(col: Colony, k: BuildingKey) {
+  const gone = [k];
+  for (let i = 0; i < gone.length; i++) for (const x of Object.keys(BLD) as BuildingKey[]) if (BLD[x].requires === gone[i] && !gone.includes(x)) gone.push(x);
+  for (const x of gone) delete col.b[x];
+  if (!col.b.cantiere_navale) col.yard = null;
+  for (const u of colWorkers(col)) {
+    const j = u.job;
+    if (j && ((j.k === 'b' && !col.b[j.b]) || (!col.b.molo && j.k === 't' && TERR[T(j.c, j.r).t].water))) {
+      if (j.k === 'b' && j.b === 'scuola') u.course = null;
+      u.job = bestJob(col, u); if (!u.job) u.inColony = 0;
+    }
+  }
+}
 export function raidColony(col: Colony): string {
   const blds = (Object.keys(col.b) as BuildingKey[]).filter(k => BLD[k].cost && k !== 'palizzata');
   if (Math.random() < .3 && blds.length) {
     const k = blds[Math.floor(Math.random() * blds.length)];
-    delete col.b[k];
-    for (const u of colWorkers(col)) {
-      const j = u.job;
-      if (j && ((j.k === 'b' && j.b === k) || (k === 'molo' && j.k === 't' && TERR[T(j.c, j.r).t].water))) { u.job = bestJob(col, u); if (!u.job) u.inColony = 0; }
-    }
+    demolish(col, k);
     return 'incendiano ' + BLD[k].n.toLowerCase();
   }
   const g = GOODS.reduce((a, b) => (col.store[b] || 0) > (col.store[a] || 0) ? b : a);
