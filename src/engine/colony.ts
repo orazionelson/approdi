@@ -1,12 +1,13 @@
 // Colonie: produzione, lavori, edifici, fondazione.
-import { GOODS, GROW, TERR, RES, SKILL, BLD, BASEP, COLONY_NAMES, FACT, RIVALS, HOLDS, HORSES_PER_RIDER } from './data';
-import type { Good, GoodMap, BuildingKey, Owner } from './data';
+import { GOODS, GROW, TERR, RES, SKILL, BLD, BASEP, COLONY_NAMES, FACT, RIVALS, HORSES_PER_RIDER, SHIPS, MASTERS } from './data';
+import type { Good, GoodMap, BuildingKey, Owner, ShipKind } from './data';
 import { nbrs, dist } from './hex';
 import {
-  S, T, unitName, colonyAt, maxMP, villageAt, colWorkers, log, updateVis, shipAt, holdsUsed, roomFor,
+  S, T, unitName, colonyAt, maxMP, villageAt, colWorkers, log, updateVis, shipAt, boardBlock, roomFor,
   type Colony, type Unit, type Job, type Tile,
 } from './state';
 import { emit } from './events';
+import { addUnit } from './state';
 import { enroll, coursesFor, schoolLevel } from './school';
 
 export const FISHN = ['', 'povere', '', 'pescose'];
@@ -34,6 +35,7 @@ export function workerTileOut(u: Unit, col: Colony, c: number, r: number, g: Goo
   if (TT.water && !col.b.molo) return 0;
   const sk = u.skill ? SKILL[u.skill] : null;
   if (sk && sk.g === g && !(sk.land && TT.water) && !(sk.water && !TT.water)) v *= 2;
+  if (TT.water && col.b.porto) v += 1;
   return v;
 }
 export function centerOut(col: Colony): GoodMap {
@@ -44,7 +46,9 @@ export function centerOut(col: Colony): GoodMap {
 }
 export function bldRate(u: Unit, key: BuildingKey) {
   const base = key === 'consiglio' ? 1 : 3;
-  return u.skill && SKILL[u.skill].b === key ? base * 2 : base;
+  if (!u.skill || SKILL[u.skill].b !== key) return base;
+  // un mastro rende più di un esperto
+  return MASTERS.includes(u.skill) ? base * 2 + 2 : base * 2;
 }
 export const bldWorkers = (col: Colony, key: BuildingKey) => colWorkers(col).filter(u => u.job && u.job.k === 'b' && u.job.b === key);
 
@@ -168,9 +172,23 @@ export function canAfford(col: Colony, cost: GoodMap | undefined) {
   for (const g in cost) if ((col.store[g as Good] || 0) < cost[g as Good]!) return false;
   return true;
 }
+/** Ci sono in colonia (al lavoro o fuori dalle mura) un maestro d'ascia e un mastro fabbro? */
+export const hasMasters = (col: Colony) => {
+  const here = S.units.filter(u => u.own === col.own && (u.inColony === col.id || (u.c === col.c && u.r === col.r && !u.aboard)));
+  return MASTERS.every(k => here.some(u => u.skill === k));
+};
+/** Perché l'edificio non si può costruire, o null se si può. */
+export function buildBlock(col: Colony, key: BuildingKey): string | null {
+  const B = BLD[key];
+  if (col.b[key]) return 'Già costruito.';
+  if (B.requires && !col.b[B.requires]) return 'Prima serve: ' + BLD[B.requires].n + '.';
+  if (B.masters && !hasMasters(col)) return 'Servono in colonia un maestro d’ascia e un mastro fabbro (falegname e fabbro diplomati al Collegio).';
+  if (!canAfford(col, B.cost)) return 'Materiali insufficienti.';
+  return null;
+}
 export function build(col: Colony, key: BuildingKey): boolean {
   const B = BLD[key];
-  if (col.b[key] || !canAfford(col, B.cost) || (B.requires && !col.b[B.requires])) return false;
+  if (buildBlock(col, key)) return false;
   for (const g in B.cost) col.store[g as Good] -= B.cost[g as Good]!;
   col.b[key] = 1;
   if (col.own === 'p') log(col.name + ': costruito ' + B.n.toLowerCase() + '.', col.c, col.r);
@@ -215,7 +233,7 @@ export function leaveColony(u: Unit): string | null {
   return null;
 }
 export function boardShip(u: Unit, ship: Unit): string | null {
-  if (holdsUsed(ship) >= HOLDS) return 'La nave è piena.';
+  const why = boardBlock(u, ship); if (why) return why;
   if (u.inColony) { const e = leaveColony(u); if (e) return e; }
   u.aboard = ship.id; u.c = ship.c; u.r = ship.r; u.mp = 0; u.path = null; u.task = null;
   return null;
@@ -248,16 +266,55 @@ export function disarmUnit(u: Unit) {
   if (!col || !u.armed) return;
   u.armed = 0; col.store.attrezzi += 50;
 }
-export function loadCargo(col: Colony, g: Good) {
-  const s = shipAt(col.c, col.r); if (!s) return;
+export function loadCargo(col: Colony, g: Good, s = shipAt(col.c, col.r)) {
+  if (!s) return;
   const amt = Math.min(100, col.store[g], roomFor(s, g));
   if (amt > 0) { col.store[g] -= amt; s.cargo![g] = (s.cargo![g] || 0) + amt; }
 }
-export function unloadCargo(col: Colony, g: Good): boolean {
-  const s = shipAt(col.c, col.r); if (!s) return false;
+export function unloadCargo(col: Colony, g: Good, s = shipAt(col.c, col.r)): boolean {
+  if (!s) return false;
   const amt = Math.min(100, s.cargo![g] || 0);
   s.cargo![g] = (s.cargo![g] || 0) - amt; if (!s.cargo![g]) delete s.cargo![g];
   col.store[g] += amt;
   return g !== 'cibo' && col.store[g] > capOf(col);
+}
+// ======================= CANTIERE NAVALE =======================
+export const hasDock = (col: Colony) => !!(col.b.porto || col.b.cantiere_navale);
+/** Perché questa nave non si può impostare in cantiere, o null se si può. */
+export function shipBlock(col: Colony, k: ShipKind): string | null {
+  const D = SHIPS[k];
+  if (!col.b.cantiere_navale || !D.cost) return 'Serve un cantiere navale.';
+  if (col.yard) return 'Sullo scalo c’è già una nave in costruzione.';
+  if (!canAfford(col, D.cost)) return 'Materiali insufficienti: ' + Object.entries(D.cost).map(([g, a]) => a + ' ' + g).join(', ') + '.';
+  return null;
+}
+export function orderShip(col: Colony, k: ShipKind): string | null {
+  const why = shipBlock(col, k); if (why) return why;
+  const D = SHIPS[k];
+  for (const g in D.cost) col.store[g as Good] -= D.cost![g as Good]!;
+  col.yard = { k, left: D.turns! };
+  if (col.own === 'p') log(col.name + ': sullo scalo si impostano le ordinate di un ' + D.n.toLowerCase() + '. Varo tra ' + D.turns + ' turni.', col.c, col.r);
+  return null;
+}
+/** A fine turno il cantiere avanza, se c'è un maestro d'ascia a dirigere i lavori; al termine la nave scende in mare. */
+export function yardTurn(col: Colony) {
+  if (!col.yard) return;
+  if (!col.b.cantiere_navale) { col.yard = null; return; }
+  if (!colWorkers(col).some(u => u.skill === 'maestro_ascia')) {
+    if (col.own === 'p' && col.yard.left > 0) log(col.name + ': il cantiere è fermo, manca un maestro d’ascia al lavoro in colonia.', col.c, col.r);
+    return;
+  }
+  if (--col.yard.left > 0) return;
+  const k = col.yard.k; col.yard = null;
+  const s = addUnit('nave', col.c, col.r, null, col.own, k); s.mp = 0;
+  emit({ type: 'launched', id: s.id, colonyId: col.id });
+  if (col.own === 'p') log(col.name + ': varato il ' + unitName(s) + '!', col.c, col.r);
+}
+/** Navi danneggiate: un turno di riparazione in meno. */
+export function repairTurn() {
+  for (const u of S.units) if (u.type === 'nave' && u.dmg) {
+    u.dmg--; u.mp = 0;
+    if (!u.dmg && u.own === 'p') log('Il ' + unitName(u) + ' è di nuovo in condizione di navigare.', u.c, u.r);
+  }
 }
 export { GROW };

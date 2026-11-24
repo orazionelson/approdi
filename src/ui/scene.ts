@@ -1,15 +1,15 @@
 // Scena della colonia: la campagna attorno (vero terreno), la piazza con i lotti degli edifici, la banchina.
-import { GOODS, GN, GC, GROW, HOLDS, BLD, SKILL, TERR } from '../engine/data';
+import { GOODS, GN, GC, GROW, BLD, SKILL, TERR, SHIPS, SHIP_KEYS } from '../engine/data';
 import type { BuildingKey } from '../engine/data';
 import { inb, ndir } from '../engine/hex';
-import { T, U, colWorkers, mapUnitsAt, shipAt, passengers, holdsUsed, roomFor, unitName, villageAt, type Colony, type Unit } from '../engine/state';
-import { calcColony, centerOut, capOf, workerTileOut, bldWorkers, canAfford, tname, tileYield, goodsOfTile } from '../engine/colony';
+import { T, U, colWorkers, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, roomFor, unitName, villageAt, type Colony, type Unit } from '../engine/state';
+import { calcColony, centerOut, capOf, workerTileOut, bldWorkers, canAfford, tname, tileYield, goodsOfTile, buildBlock, shipBlock } from '../engine/colony';
 import { defenseOf } from '../engine/combat';
 import { coursesFor, schoolLevel, LEVEL_NAME } from '../engine/school';
 import { wc, HEX } from '../render/camera';
 import { snapshotTerrain } from '../render/terrain';
-import { personArtUrl, artUrl, buildingArt } from '../render/art';
-import { ui } from './state';
+import { personArtUrl, artUrl, buildingArt, shipArtUrl } from '../render/art';
+import { ui, portShips, portShip } from './state';
 import { esc } from './hud';
 
 /** Lotti della piazza: posizione della base in percentuale sull'immagine della piazza. */
@@ -20,8 +20,12 @@ const PLOTS: [BuildingKey, number, number][] = [
 ];
 /** Camini da cui esce il fumo quando si lavora (posizione sull'illustrazione, in percentuale). */
 const SMOKE: Partial<Record<BuildingKey, [number, number]>> = { fucina: [62, 16], officine: [68, 12] };
-const plotImg = (col: Colony, k: BuildingKey) => buildingArt(k === 'scuola' ? (['scuola', 'collegio', 'accademia'][schoolLevel(col) - 1] ?? 'scuola') : k);
-const plotName = (col: Colony, k: BuildingKey) => k === 'scuola' && col.b.scuola ? LEVEL_NAME[schoolLevel(col) as 1 | 2 | 3] : BLD[k].n;
+/** Molo, porto e cantiere navale occupano lo stesso lotto: si mostra il livello più alto. */
+export const dockLevel = (col: Colony): BuildingKey => col.b.cantiere_navale ? 'cantiere_navale' : col.b.porto ? 'porto' : 'molo';
+const plotImg = (col: Colony, k: BuildingKey) => k === 'scuola' ? buildingArt(['scuola', 'collegio', 'accademia'][schoolLevel(col) - 1] ?? 'scuola')
+  : k === 'molo' ? buildingArt(dockLevel(col)) ?? buildingArt('molo') : buildingArt(k);
+const plotName = (col: Colony, k: BuildingKey) => k === 'scuola' && col.b.scuola ? LEVEL_NAME[schoolLevel(col) as 1 | 2 | 3] : k === 'molo' ? BLD[dockLevel(col)].n : BLD[k].n;
+const costText = (cost: object) => Object.entries(cost).map(([g, a]) => `${a} ${GN[g as keyof typeof GN].toLowerCase()}`).join(', ');
 
 /** Figura trascinabile; tocco = sceglie, trascinamento = sposta. */
 function fig(u: Unit, extra = '') {
@@ -90,13 +94,14 @@ function townHTML(col: Colony) {
     h += `<div class="plot ${built ? 'built' : 'empty'} ${target} ${open ? 'open' : ''}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" ${act} tabindex="0" title="${esc(plotName(col, k))}">`;
     if (built && img) h += `<span class="pimgw"><img class="pimg" src="${img}" alt="" draggable="false">${SMOKE[k] && ws.length ? `<span class="smoke" style="left:${SMOKE[k]![0]}%;top:${SMOKE[k]![1]}%"><i></i><i></i><i></i></span>` : ''}</span>`;
     else if (built) h += `<span class="pph">${esc(plotName(col, k))}</span>`;
-    else h += `<span class="pstake"></span><span class="ptag">${esc(B.n)}${canAfford(col, B.cost) && (!B.requires || col.b[B.requires]) ? ' · si può costruire' : ''}</span>`;
+    else h += `<span class="pstake"></span><span class="ptag">${esc(B.n)}${!buildBlock(col, k) ? ' · si può costruire' : ''}</span>`;
     if (built) h += `<span class="pname">${esc(plotName(col, k))}</span>`;
     if (ws.length || (built && B.work)) {
       h += `<span class="pworkers">${ws.map(u => fig(u, 'small')).join('')}${'<span class="pslot"></span>'.repeat(Math.max(0, 3 - ws.length))}</span>`;
       if (k === 'consiglio') h += `<span class="pout">+${r.bout.consiglio || 1} autonomia</span>`;
       else if (B.out && ws.length) h += `<span class="pout ${r.short[k] ? 'neg' : ''}">+${r.bout[k] || 0} ${GN[B.out].toLowerCase()}${r.short[k] ? ' · manca ' + GN[B.in!].toLowerCase() : ''}</span>`;
     }
+    if (k === 'molo' && col.yard) h += `<span class="pout">${SHIPS[col.yard.k].n.toLowerCase()} sullo scalo · ${col.yard.left} ${col.yard.left === 1 ? 'turno' : 'turni'}</span>`;
     h += '</div>';
   }
   h += '</div>';
@@ -106,10 +111,10 @@ function townHTML(col: Colony) {
 
 function plotPopover(col: Colony, k: BuildingKey) {
   const B = BLD[k], built = !!col.b[k];
-  let h = `<div class="pop" role="dialog" aria-label="${esc(plotName(col, k))}"><div class="pop-head">${plotImg(col, k) ? `<img src="${plotImg(col, k)}" alt="">` : ''}<div><b>${esc(plotName(col, k))}</b><small>${esc(k === 'scuola' && built ? 'Corsi: ' + (schoolLevel(col) >= 3 ? 'tutti' : schoolLevel(col) === 2 ? 'mestieri, veterani, esploratori' : 'mestieri di base') : B.d)}</small></div><button class="btn small" data-act="plot" data-b="">Chiudi</button></div>`;
+  let h = `<div class="pop" role="dialog" aria-label="${esc(plotName(col, k))}"><div class="pop-head">${plotImg(col, k) ? `<img src="${plotImg(col, k)}" alt="">` : ''}<div><b>${esc(plotName(col, k))}</b><small>${esc(k === 'scuola' && built ? 'Corsi: ' + (schoolLevel(col) >= 3 ? 'tutti' : schoolLevel(col) === 2 ? 'mestieri, veterani, esploratori, agronomi, mastri' : 'mestieri di base') : k === 'molo' && built ? BLD[dockLevel(col)].d : B.d)}</small></div><button class="btn small" data-act="plot" data-b="">Chiudi</button></div>`;
   if (!built) {
     const req = B.requires && !col.b[B.requires];
-    const ok = canAfford(col, B.cost) && !req;
+    const ok = !buildBlock(col, k);
     h += `<p class="meta">${req ? 'Prima serve: ' + BLD[B.requires!].n + '.' : 'Costo: ' + Object.entries(B.cost!).map(([g, a]) => `<span class="${(col.store[g as keyof typeof GN] || 0) >= a! ? '' : 'neg'}">${a} ${GN[g as keyof typeof GN].toLowerCase()} (${col.store[g as keyof typeof GN] || 0})</span>`).join(', ')}</p>`;
     h += `<button class="btn ${ok ? 'primary' : ''}" data-act="build" data-b="${k}" ${ok ? '' : 'disabled'}>Costruisci</button>`;
   } else {
@@ -126,13 +131,41 @@ function plotPopover(col: Colony, k: BuildingKey) {
         h += `<div class="course"><b>${esc(unitName(st))}</b> studia da ${st.course ? SKILL[st.course.to].n.toLowerCase() + ' · ' + st.course.left + (st.course.left === 1 ? ' turno' : ' turni') : '—'}${cs.length > 1 ? `<span class="goods">${cs.map(c => `<button class="gbtn ${st.course?.to === c.to ? 'on' : ''}" data-act="course" data-id="${st.id}" data-s="${c.to}">${SKILL[c.to].n}</button>`).join('')}</span>` : ''}</div>`;
       }
     }
+    if (k === 'molo') h += dockUpgrades(col);
     if (B.work) h += `<p class="meta">Trascina qui un colono, o toccalo e poi tocca l’edificio. Posti: ${bldWorkers(col, k).length} su 3.</p>`;
   }
   return h + '</div>';
 }
 
+/** Ampliamenti del molo (porto, cantiere navale) e navi da varare. */
+function dockUpgrades(col: Colony) {
+  let h = '';
+  for (const up of ['porto', 'cantiere_navale'] as BuildingKey[]) {
+    const U2 = BLD[up];
+    if (col.b[up] || (U2.requires && !col.b[U2.requires])) continue;
+    const why = buildBlock(col, up);
+    h += `<p class="meta">Ampliamento a ${U2.n}: ${esc(U2.d.toLowerCase())}. Costo ${costText(U2.cost!)}.${why && why !== 'Materiali insufficienti.' ? ` <span class="neg">${esc(why)}</span>` : ''}</p><button class="btn small ${why ? '' : 'primary'}" data-act="build" data-b="${up}" ${why ? 'disabled' : ''}>Amplia</button>`;
+    break;
+  }
+  return h + yardHTML(col);
+}
+/** Lo scalo del cantiere navale: la nave in costruzione o le navi da impostare. */
+export function yardHTML(col: Colony) {
+  if (!col.b.cantiere_navale) return '';
+  if (col.yard) {
+    const master = colWorkers(col).some(u => u.skill === 'maestro_ascia');
+    return `<div class="yard"><b>Sullo scalo: ${SHIPS[col.yard.k].n.toLowerCase()}</b><small>Varo tra ${col.yard.left} ${col.yard.left === 1 ? 'turno' : 'turni'}${master ? '' : ' · <span class="neg">fermo: serve un maestro d’ascia al lavoro in colonia</span>'}</small></div>`;
+  }
+  let h = '<div class="yard"><b>Varare una nave</b>';
+  for (const k of SHIP_KEYS) {
+    const D = SHIPS[k]; if (!D.cost) continue;
+    const why = shipBlock(col, k);
+    h += `<div class="buildrow"><div style="flex:1"><b>${D.n}</b><small>${esc(D.d)}.</small><small>${D.holds} stive · movimento ${D.mp}${D.atk ? ' · attacco ' + D.atk : ''} · difesa ${D.def} · ${D.turns} turni · costo ${Object.entries(D.cost).map(([g, a]) => `<span class="${(col.store[g as keyof typeof GN] || 0) >= a! ? '' : 'neg'}">${a} ${GN[g as keyof typeof GN].toLowerCase()}</span>`).join(', ')}</small></div><button class="btn small ${why ? '' : 'primary'}" data-act="ordership" data-k="${k}" ${why ? 'disabled' : ''}>Imposta</button></div>`;
+  }
+  return h + '</div>';
+}
 function dockHTML(col: Colony) {
-  const r = calcColony(col), cap = capOf(col), ship = shipAt(col.c, col.r);
+  const r = calcColony(col), cap = capOf(col), ship = portShip(col), ships = portShips(col);
   const outside = mapUnitsAt(col.c, col.r).filter(u => u.type === 'colono' && u.own === 'p' && !u.task);
   let h = `<section class="sc-dock"><div class="sc-label">Magazzino · capienza ${cap}</div><div class="crates">`;
   for (const g of GOODS) {
@@ -144,9 +177,11 @@ function dockHTML(col: Colony) {
     h += '</div>';
   }
   h += '</div><div class="dock-row">';
-  if (ship) {
-    const sImg = artUrl('navi/veliero');
-    h += `<div class="ship ${ui.picked ? 'target' : ''}" ${ui.picked ? 'data-act="boardp"' : ''}>${sImg ? `<img src="${sImg}" alt="" draggable="false">` : ''}<div><b>${esc(unitName(ship))}</b><small>stive ${holdsUsed(ship)} / ${HOLDS} · ↑ carica, ↓ scarica</small><span class="figs">${passengers(ship).map(u => fig(u, 'small')).join('')}</span></div></div>`;
+  for (const s of ships) {
+    const sImg = shipArtUrl(s), on = s === ship && ships.length > 1;
+    const act = ui.picked ? `data-act="boardp" data-id="${s.id}"` : ships.length > 1 ? `data-act="dockship" data-id="${s.id}"` : '';
+    const note = s.dmg ? `in riparazione · ${s.dmg} ${s.dmg === 1 ? 'turno' : 'turni'}` : !shipDef(s).goods ? 'solo milizie, niente merci' : ships.length > 1 ? (on ? 'scelta per ↑ carica, ↓ scarica' : 'tocca per caricare questa') : '↑ carica, ↓ scarica';
+    h += `<div class="ship ${ui.picked ? 'target' : ''} ${on ? 'on' : ''}" data-ship="${s.id}" ${act}>${sImg ? `<img src="${sImg}" alt="" draggable="false">` : ''}<div><b>${esc(unitName(s))}</b><small>stive ${holdsUsed(s)} / ${holdsOf(s)} · ${note}</small><span class="figs">${passengers(s).map(u => fig(u, 'small')).join('')}</span></div></div>`;
   }
   h += `<div class="outside ${ui.picked ? 'target' : ''}" ${ui.picked ? 'data-act="leave"' : ''}><small>Fuori dalle mura</small><span class="figs">${outside.map(u => fig(u, 'small')).join('') || '<span class="meta">nessuno</span>'}</span></div>`;
   return h + '</div></section>';
@@ -221,7 +256,7 @@ export function initSceneDrag() {
     // la destinazione riceve lo stesso comando di un tocco dopo aver scelto il colono
     if (el.classList.contains('hx')) { el.dataset.act = 'tile'; }
     else if (el.classList.contains('plot')) { if (!BLD[el.dataset.b as BuildingKey].work) { ui.picked = null; blockNext(); return; } el.dataset.act = 'bld'; }
-    else if (el.classList.contains('ship')) el.dataset.act = 'boardp';
+    else if (el.classList.contains('ship')) { el.dataset.act = 'boardp'; el.dataset.id = el.dataset.ship; }
     else el.dataset.act = 'leave';
     el.click();
     blockNext();

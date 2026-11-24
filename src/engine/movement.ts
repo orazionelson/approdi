@@ -1,22 +1,24 @@
 // Movimento, ricerca del percorso, esplorazione.
-import { W, H, HOLDS, TERR, SKILL, SKILL_KEYS } from './data';
+import { W, H, TERR, SKILL, HIRE_KEYS } from './data';
 import { idx, nbrs, dist, inb, type Pt } from './hex';
-import { S, T, vis, maxMP, colonyAt, villageAt, isEmporio, shipAt, holdsUsed, passengers, addUnit, log, unitName, updateVis, revealRadius, type Unit, type Tile, type Village } from './state';
-import { foreignAt, isArmedU, atWar, ownerOf, resolveAttack, type Foreign } from './combat';
+import { S, T, vis, maxMP, colonyAt, villageAt, isEmporio, boardBlock, shipDef, passengers, addUnit, log, unitName, updateVis, revealRadius, type Unit, type Tile, type Village } from './state';
+import { foreignAt, isArmedU, atWar, ownerOf, resolveAttack, navalTarget, onWarship, type Foreign } from './combat';
 import { emit } from './events';
 import { searchDesert, canTeach, canFoundMission, foundMission, startTeaching, collectTreasure, ruinOutcome, isScout, placeTreasure } from './missions';
 
+/** Navi di una compagnia su questa casella. */
+const shipsAt = (c: number, r: number, own: string) => S.units.filter(x => x.type === 'nave' && x.own === own && x.c === c && x.r === r && !x.inColony);
 export const moveCost = (u: Unit, t: Tile) => u.type === 'nave' ? 1 : (TERR[t.t].cost || 1);
 
 export function canEnter(u: Unit, c: number, r: number, final: boolean): boolean {
   const t = T(c, r);
   if (!t.seen && u.own === 'p') return true;
   const water = TERR[t.t].water;
-  if (u.type === 'nave') { const col = colonyAt(c, r); if (col && col.own !== u.own) return false; return !!(water || col || t.t === 'emporio'); }
+  if (u.type === 'nave') { const col = colonyAt(c, r); if (col && col.own !== u.own) return false; return !!(water || col || (t.t === 'emporio' && shipDef(u).emporio)); }
   if (water) {
     if (u.type !== 'colono' || !final) return false;
-    const s = shipAt(c, r);
-    return !!(s && s.own === u.own && (u.aboard === s.id || holdsUsed(s) < HOLDS));
+    const s = shipsAt(c, r, u.own).find(x => !boardBlock(u, x));
+    return !!s;
   }
   if (t.t === 'emporio') return false;
   const f = foreignAt(c, r, u.own);
@@ -94,8 +96,8 @@ export function advance(u: Unit) {
       if (!p) { u.path = null; emit({ type: 'blocked', id: u.id }); break; }
       u.path = p; continue;
     }
-    const fa = foreignAt(nc, nr, u.own);
-    if (fa && (fa.k !== 'vil' || isArmedU(u))) {
+    const fa = navalTarget(u, nc, nr) ?? foreignAt(nc, nr, u.own);
+    if (fa && (fa.k !== 'vil' || isArmedU(u)) && (u.type !== 'nave' || fa.k === 'ship' || fa.k === 'col')) {
       u.path = null;
       if (u.own === 'p') emit({ type: 'attackPrompt', unitId: u.id, c: nc, r: nr });
       else if (atWar(u.own, ownerOf(fa))) resolveAttack(u, fa);
@@ -110,7 +112,7 @@ export function advance(u: Unit) {
       break;
     }
     if (u.type === 'colono' && TERR[t.t].water && t.seen) {
-      const s = shipAt(nc, nr)!; step(u, nc, nr); u.aboard = s.id; u.mp = 0; u.path = null;
+      const s = shipsAt(nc, nr, u.own).find(x => !boardBlock(u, x))!; step(u, nc, nr); u.aboard = s.id; u.mp = 0; u.path = null;
       log(unitName(u) + ' sale a bordo della ' + unitName(s) + '.'); break;
     }
     if (u.aboard) { u.aboard = 0; step(u, nc, nr); u.mp = 0; u.path = null; updateVis(); enterTile(u); break; }
@@ -133,7 +135,7 @@ function enterTile(u: Unit) {
 function exploreRuin(u: Unit) {
   const msg = ruinOutcome(u);
   if (msg === 'naufraghi') {
-    const n = addUnit('colono', u.c, u.r, Math.random() < .4 ? SKILL_KEYS[Math.floor(Math.random() * SKILL_KEYS.length)] : null); n.mp = 0;
+    const n = addUnit('colono', u.c, u.r, Math.random() < .4 ? HIRE_KEYS[Math.floor(Math.random() * HIRE_KEYS.length)] : null); n.mp = 0;
     log('Tra le rovine vive un gruppo di naufraghi: ' + unitName(n) + ' si unisce a voi.', u.c, u.r);
   } else log(msg, u.c, u.r);
 }
@@ -157,10 +159,21 @@ export function orderMove(u: Unit, c: number, r: number): MoveResult {
   if (u.inColony) return { ok: false, reason: '' };
   u.drain = null;
   if (u.task) return { ok: false, reason: 'Il colono sta costruendo la colonia: annulla il cantiere per muoverlo.' };
-  const fa = foreignAt(c, r, 'p');
+  // nave da guerra: attacca navi o colonie vicine; se il bersaglio è lontano si avvicina
+  const nt = navalTarget(u, c, r);
+  if (nt) {
+    if (dist(u.c, u.r, c, r) === 1) return u.mp > 0 ? { attack: nt } : { ok: false, reason: 'Movimento esaurito: potrai attaccare il prossimo turno.' };
+    if (nt.k === 'col') {
+      const near = nbrs(c, r).map(([a, b]) => ({ a, b, p: findPath(u, a, b) })).filter(x => x.p).sort((x, y) => x.p!.length - y.p!.length)[0];
+      if (!near) return { ok: false, reason: 'Il vascello non può avvicinarsi a questa colonia.' };
+      u.path = near.p; u.sentry = 0; advance(u); return { ok: true };
+    }
+  }
+  const fa = u.type === 'nave' ? null : foreignAt(c, r, 'p');
   if (fa && !(fa.k === 'vil' && !isArmedU(u))) {
     if (!isArmedU(u)) return { ok: false, reason: 'Serve una milizia per attaccare: arma un colono con 50 attrezzi in una colonia.' };
-    if (dist(u.c, u.r, c, r) === 1 && !u.aboard) {
+    // dal vascello le milizie attaccano direttamente la costa
+    if (dist(u.c, u.r, c, r) === 1 && (!u.aboard || onWarship(u))) {
       if (u.mp <= 0) return { ok: false, reason: 'Movimento esaurito: potrai attaccare il prossimo turno.' };
       return { attack: fa };
     }

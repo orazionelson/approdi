@@ -1,6 +1,6 @@
 // Tipi dello stato di gioco e funzioni di accesso di base.
-import { W, H, HOLDS, BASEP, FACT, SKILL } from './data';
-import type { Good, GoodMap, TerrainKey, ResKey, SkillKey, BuildingKey, Owner, Rival, Company } from './data';
+import { W, H, BASEP, FACT, SKILL, SHIPS, MASTERS } from './data';
+import type { Good, GoodMap, TerrainKey, ResKey, SkillKey, BuildingKey, Owner, Rival, Company, ShipKind } from './data';
 import { idx, inb, dist, type Pt } from './hex';
 import { emit } from './events';
 
@@ -27,10 +27,16 @@ export interface Unit {
   course?: { to: SkillKey; left: number } | null;
   /** bonifica di una palude in corso: turni che mancano */
   drain?: number | null;
+  /** tipo di nave (assente = veliero, la nave dei salvataggi più vecchi) */
+  ship?: ShipKind;
+  /** nave danneggiata: turni di riparazione che mancano, ferma in porto */
+  dmg?: number;
 }
 export interface Colony {
   id: number; own: Owner; orig: Owner; name: string; c: number; r: number;
   store: Record<Good, number>; b: Partial<Record<BuildingKey, 1>>; founded: number; full?: GoodMap;
+  /** cantiere navale: nave in costruzione e turni che mancano al varo */
+  yard?: { k: ShipKind; left: number } | null;
 }
 export interface Village { c: number; r: number; name: string; visited: number; skill: SkillKey; ten: Record<Company, number>; raider: number; taught?: number; mission?: number; missionBy?: Company }
 export interface Faction { gold: number; auto: number; rel: number; war: number }
@@ -52,7 +58,10 @@ export const vis = new Uint8Array(W * H);
 export const T = (c: number, r: number) => S.map[idx(c, r)];
 export const U = (id: number) => S.units.find(u => u.id === id);
 export const C = (id: number) => S.colonies.find(c => c.id === id);
-export const maxMP = (u: Unit) => u.type === 'nave' ? 6 : 3 + (u.mounted ? 1 : 0) + (u.skill === 'esploratore' ? 1 : 0);
+export const shipKind = (u: Unit): ShipKind => u.ship ?? 'veliero';
+export const shipDef = (u: Unit) => SHIPS[shipKind(u)];
+export const holdsOf = (u: Unit) => shipDef(u).holds;
+export const maxMP = (u: Unit) => u.type === 'nave' ? (u.dmg ? 0 : shipDef(u).mp) : 3 + (u.mounted ? 1 : 0) + (u.skill === 'esploratore' ? 1 : 0);
 export const colonyAt = (c: number, r: number) => S.colonies.find(o => o.c === c && o.r === r);
 export const villageAt = (c: number, r: number) => S.villages.find(v => v.c === c && v.r === r);
 export const isEmporio = (c: number, r: number) => S.emporio[0] === c && S.emporio[1] === r;
@@ -63,12 +72,19 @@ export const colWorkers = (col: Colony) => S.units.filter(u => u.inColony === co
 export const shipAt = (c: number, r: number) => mapUnitsAt(c, r).find(u => u.type === 'nave');
 
 export function unitName(u: Unit) {
-  if (u.type === 'nave') return 'Nave ' + u.name;
+  if (u.type === 'nave') return (u.ship ? SHIPS[u.ship].n : 'Nave') + ' ' + u.name;
   if (u.type === 'guerriero') return 'Guerrieri delle Maree';
   const sk = u.skill ? SKILL[u.skill].n : '';
-  let n = u.armed ? 'Milizia' + (sk ? ' (' + sk.toLowerCase() + ')' : '') : (sk ? sk + ' esperto' : 'Colono');
+  let n = u.armed ? 'Milizia' + (sk ? ' (' + sk.toLowerCase() + ')' : '') : (sk ? (MASTERS.includes(u.skill!) ? sk : sk + ' esperto') : 'Colono');
   if (u.mounted) n += ' a cavallo';
   return u.own && u.own !== 'p' ? n + ' di ' + FACT[u.own].n : n;
+}
+/** Perché questo colono non può salire su questa nave, o null se può. */
+export function boardBlock(u: Unit, s: Unit): string | null {
+  if (s.dmg) return 'La nave è in riparazione.';
+  if (holdsUsed(s) >= holdsOf(s) && u.aboard !== s.id) return 'La nave è piena.';
+  if (shipKind(s) === 'vascello' && !u.armed) return 'Il vascello imbarca solo milizie.';
+  return null;
 }
 export function holdsUsed(s: Unit) {
   let n = passengers(s).length;
@@ -76,8 +92,9 @@ export function holdsUsed(s: Unit) {
   return n;
 }
 export function roomFor(s: Unit, g: Good) {
+  if (!shipDef(s).goods) return 0;
   const cur = s.cargo?.[g] || 0;
-  return (Math.ceil(cur / 100) * 100 - cur) + (HOLDS - holdsUsed(s)) * 100;
+  return (Math.ceil(cur / 100) * 100 - cur) + (holdsOf(s) - holdsUsed(s)) * 100;
 }
 export const effTax = () => Math.max(0, S.taxBase - 5 * Math.floor(S.auto / 100));
 export const sellP = (g: Good) => Math.max(5, Math.round(S.market[g]));
@@ -86,9 +103,17 @@ export const colonistPrice = () => 300 + 40 * S.recruits;
 export const expertPrice = () => 600 + 40 * S.recruits;
 export const basePrice = (g: Good) => BASEP[g];
 
-export function addUnit(type: UnitType, c: number, r: number, skill: SkillKey | null = null, own: Owner = 'p'): Unit {
+export function addUnit(type: UnitType, c: number, r: number, skill: SkillKey | null = null, own: Owner = 'p', ship?: ShipKind): Unit {
   const u: Unit = { id: S.nextId++, type, own, c, r, skill, mp: 0, aboard: 0, inColony: 0, job: null, path: null, sentry: 0, armed: 0 };
-  if (type === 'nave') { u.cargo = {}; u.name = 'Gabbiano'; }
+  if (type === 'nave') {
+    u.cargo = {}; u.name = 'Gabbiano';
+    if (ship && ship !== 'veliero') {
+      u.ship = ship;
+      // nomi in ordine, senza ripetere quelli già in mare
+      const names = SHIPS[ship].names, used = new Set(S.units.filter(x => x.ship === ship).map(x => x.name));
+      u.name = names.find(n => !used.has(n)) ?? names[S.nextId % names.length] + ' II';
+    }
+  }
   S.units.push(u);
   return u;
 }

@@ -8,6 +8,7 @@ export const BASIC: SkillKey[] = ['agricoltore', 'pescatore', 'boscaiolo', 'mina
 export const COURSES: { to: SkillKey; level: 1 | 2 | 3 }[] = [
   ...BASIC.map(to => ({ to, level: 1 as const })),
   { to: 'veterano', level: 2 }, { to: 'esploratore', level: 2 }, { to: 'agronomo', level: 2 },
+  { to: 'maestro_ascia', level: 2 }, { to: 'mastro_fabbro', level: 2 },
   { to: 'oratore', level: 3 }, { to: 'missionario', level: 3 },
 ];
 export const STUDY_TURNS: Record<1 | 2 | 3, number> = { 1: 4, 2: 6, 3: 8 };
@@ -21,7 +22,10 @@ export function coursesFor(col: Colony, u: Unit) {
   return COURSES.filter(c => {
     if (c.level > lvl || c.to === u.skill) return false;
     // la Scuola è per chi non ha un mestiere; Collegio e Accademia per chi ne ha già uno di base
+    // i corsi da mastro perfezionano il mestiere: solo per chi lo esercita già
     if (c.to === 'agronomo') return u.skill === 'agricoltore';
+    if (c.to === 'maestro_ascia') return u.skill === 'falegname';
+    if (c.to === 'mastro_fabbro') return u.skill === 'fabbro';
     return c.level === 1 ? !u.skill : !!u.skill && BASIC.includes(u.skill);
   });
 }

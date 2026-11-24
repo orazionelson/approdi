@@ -1,15 +1,30 @@
 // Difesa, attacchi, conquiste, diplomazia.
-import { BLD, GOODS, GN, FACT, TERR } from './data';
+import { BLD, GOODS, GN, FACT, TERR, REPAIR_TURNS } from './data';
 import type { Owner, Rival, Company, BuildingKey } from './data';
-import { idx, type Pt } from './hex';
-import { S, T, colonyAt, villageAt, mapUnitsAt, colWorkers, passengers, killUnit, log, unitName, vis, type Unit, type Colony, type Village } from './state';
-import { bestJob } from './colony';
+import { idx, dist, type Pt } from './hex';
+import { S, T, U, colonyAt, villageAt, mapUnitsAt, colWorkers, passengers, killUnit, log, unitName, vis, shipDef, shipKind, type Unit, type Colony, type Village } from './state';
+import { bestJob, hasDock } from './colony';
 import { emit } from './events';
 
-export type Foreign = { k: 'col'; col: Colony } | { k: 'vil'; v: Village } | { k: 'unit'; us: Unit[] };
+export type Foreign = { k: 'col'; col: Colony } | { k: 'vil'; v: Village } | { k: 'unit'; us: Unit[] } | { k: 'ship'; ships: Unit[] };
 
 export const isArmedU = (u: Unit) => u.type === 'guerriero' || (u.type === 'colono' && !!u.armed);
-export const unitStr = (u: Unit) => isArmedU(u) ? 2 + (u.mounted ? 1 : 0) + (u.skill === 'veterano' ? 1 : 0) : 1;
+/** Forza in difesa (per le navi: la robustezza dello scafo). */
+export const unitStr = (u: Unit) => u.type === 'nave' ? (u.dmg ? .5 : shipDef(u).def) : isArmedU(u) ? 2 + (u.mounted ? 1 : 0) + (u.skill === 'veterano' ? 1 : 0) : 1;
+/** Forza in attacco: per le navi conta l'armamento. */
+export const attackStr = (u: Unit) => u.type === 'nave' ? shipDef(u).atk : unitStr(u);
+/** Una nave da guerra in grado di combattere. */
+export const isWarship = (u: Unit) => u.type === 'nave' && shipDef(u).atk > 0 && !u.dmg;
+/** Bersaglio di una nave da guerra: navi di un'altra compagnia, o una colonia sulla costa. */
+export function navalTarget(u: Unit, c: number, r: number): Foreign | null {
+  if (!isWarship(u)) return null;
+  const col = colonyAt(c, r);
+  if (col && col.own !== u.own) return { k: 'col', col };
+  const ships = mapUnitsAt(c, r).filter(x => x.type === 'nave' && x.own !== u.own && x.own !== 'n');
+  return ships.length ? { k: 'ship', ships } : null;
+}
+/** Il colono è a bordo di un vascello: può attaccare direttamente la costa vicina. */
+export const onWarship = (u: Unit) => { const s = u.aboard ? U(u.aboard) : undefined; return !!s && shipKind(s) === 'vascello'; };
 export function terrBonus(c: number, r: number) {
   const t = T(c, r).t;
   return t === 'montagna' ? 2 : (t === 'colline' || t === 'foresta' || t === 'palude') ? 1.5 : 1;
@@ -21,8 +36,8 @@ export function foreignAt(c: number, r: number, me: Owner): Foreign | null {
   if (us.length) return { k: 'unit', us };
   return null;
 }
-export const ownerOf = (f: Foreign): Owner => f.k === 'col' ? f.col.own : f.k === 'vil' ? 'n' : f.us[0].own;
-export const posOf = (f: Foreign): Pt => f.k === 'col' ? [f.col.c, f.col.r] : f.k === 'vil' ? [f.v.c, f.v.r] : [f.us[0].c, f.us[0].r];
+export const ownerOf = (f: Foreign): Owner => f.k === 'col' ? f.col.own : f.k === 'vil' ? 'n' : f.k === 'ship' ? f.ships[0].own : f.us[0].own;
+export const posOf = (f: Foreign): Pt => f.k === 'col' ? [f.col.c, f.col.r] : f.k === 'vil' ? [f.v.c, f.v.r] : f.k === 'ship' ? [f.ships[0].c, f.ships[0].r] : [f.us[0].c, f.us[0].r];
 export function atWar(a: Owner, b: Owner) {
   if (a === b) return false;
   if (a === 'n' || b === 'n') return true;
@@ -38,13 +53,15 @@ export function defenseOf(f: Foreign): { str: number; def: Unit | null } {
     return { str: pal + (colWorkers(col).length >= 6 ? .5 : 0), def: null };
   }
   if (f.k === 'vil') return { str: 2 * terrBonus(f.v.c, f.v.r), def: null };
+  if (f.k === 'ship') { const d = f.ships.reduce((a, b) => unitStr(b) > unitStr(a) ? b : a); return { str: unitStr(d), def: d }; }
   const d = f.us.reduce((a, b) => unitStr(b) > unitStr(a) ? b : a);
   return { str: unitStr(d) * terrBonus(d.c, d.r), def: d };
 }
-export function odds(u: Unit, f: Foreign) { const A = unitStr(u); return A / (A + defenseOf(f).str); }
+export function odds(u: Unit, f: Foreign) { const A = attackStr(u); return A / (A + defenseOf(f).str); }
 
 export function resolveAttack(att: Unit, f: Foreign, roll = Math.random()): boolean {
-  const tOwn = ownerOf(f), { def, str } = defenseOf(f), A = unitStr(att), win = roll < A / (A + str), pos = posOf(f);
+  if (att.type === 'nave') return navalAttack(att, f, roll);
+  const tOwn = ownerOf(f), { def, str } = defenseOf(f), A = attackStr(att), win = roll < A / (A + str), pos = posOf(f);
   const from: Pt = [att.c, att.r], aid = att.id;
   const kind = f.k === 'col' && !def && win ? (att.type === 'guerriero' ? 'raid' : 'capture') : f.k === 'vil' ? 'village' : 'battle';
   const an = unitName(att), tn = f.k === 'col' ? f.col.name : f.k === 'vil' ? 'il villaggio di ' + f.v.name : unitName(def!);
@@ -59,12 +76,12 @@ export function resolveAttack(att: Unit, f: Foreign, roll = Math.random()): bool
       msg = an + ' sconfigge ' + tn + '.';
       if (def.type === 'guerriero') killUnit(def); else { def.armed = 0; msg += ' Il difensore perde le armi.'; }
     } else {
-      def.own = att.own; def.c = att.c; def.r = att.r; def.mp = 0; def.path = null; def.settler = null; def.raid = 0; def.task = null;
+      def.own = att.own; if (!att.aboard) { def.c = att.c; def.r = att.r; } def.mp = 0; def.path = null; def.settler = null; def.raid = 0; def.task = null;
       msg = an + ' cattura ' + tn + '.';
     }
   } else if (f.k === 'col') {
     if (att.type === 'guerriero') msg = 'I guerrieri delle Maree assaltano ' + tn + ' e ' + raidColony(f.col) + '.';
-    else { captureColony(f.col, att.own); att.c = f.col.c; att.r = f.col.r; att.raid = 0; msg = FACT[att.own].n + ' conquista ' + tn + '!'; }
+    else { captureColony(f.col, att.own); att.c = f.col.c; att.r = f.col.r; att.aboard = 0; att.raid = 0; msg = FACT[att.own].n + ' conquista ' + tn + '!'; }
   } else if (f.k === 'vil') {
     const g = destroyVillage(f.v, att);
     msg = an + ' distrugge ' + tn + ' e trova ' + g + ' monete. Gli altri villaggi sono furiosi.';
@@ -77,6 +94,66 @@ export function resolveAttack(att: Unit, f: Foreign, roll = Math.random()): bool
   const seen = att.own === 'p' || tOwn === 'p' || vis[idx(pos[0], pos[1])];
   if (seen) { log(msg, pos[0], pos[1]); emit({ type: 'combat', c: pos[0], r: pos[1], win, attacker: att.own, defender: tOwn, aid, from, kind }); }
   return win;
+}
+/** Battaglia di una nave da guerra contro navi nemiche o contro una colonia della costa. */
+function navalAttack(att: Unit, f: Foreign, roll: number): boolean {
+  const tOwn = ownerOf(f), { def, str } = defenseOf(f), A = attackStr(att), win = roll < A / (A + str), pos = posOf(f);
+  const from: Pt = [att.c, att.r], aid = att.id, an = unitName(att);
+  const tn = f.k === 'col' ? f.col.name : def ? unitName(def) : '';
+  att.mp = 0; att.path = null;
+  let msg: string;
+  if (!win) msg = an + ' attacca ' + tn + ' ed è respinto: ' + shipBeaten(att);
+  else if (f.k === 'ship') msg = an + ' sconfigge ' + tn + ': ' + shipBeaten(def!);
+  else if (f.k === 'col' && def) { def.armed = 0; msg = an + ' cannoneggia ' + tn + ': ' + unitName(def).toLowerCase() + ' perde le armi.'; }
+  else if (f.k === 'col') msg = an + ' bombarda ' + tn + ' e ' + bombard(f.col) + '.';
+  else msg = '';
+  const seen = att.own === 'p' || tOwn === 'p' || vis[idx(pos[0], pos[1])];
+  if (seen) { log(msg, pos[0], pos[1]); emit({ type: 'combat', c: pos[0], r: pos[1], win, attacker: att.own, defender: tOwn, aid, from, kind: f.k === 'col' ? 'bombard' : 'naval' }); }
+  return win;
+}
+/** Una nave sconfitta perde il carico e va a ripararsi nel porto più vicino; senza porto affonda (il veliero torna all'Emporio). */
+export function shipBeaten(s: Unit): string {
+  s.cargo = {}; s.path = null; s.mp = 0;
+  const port = relocateShip(s);
+  if (!port) {
+    for (const p of passengers(s)) killUnit(p);
+    killUnit(s);
+    return 'la nave affonda con chi era a bordo.';
+  }
+  s.dmg = REPAIR_TURNS;
+  return 'la nave, danneggiata, perde il carico e ripara ' + (port === 'emporio' ? 'all’Emporio' : 'a ' + port) + ' per ' + REPAIR_TURNS + ' turni.';
+}
+/** Porta la nave nel porto più vicino della sua compagnia; restituisce dove, o null se non ce n'è. */
+function relocateShip(s: Unit): string | null {
+  const ports = S.colonies.filter(o => o.own === s.own && hasDock(o)).sort((a, b) => dist(a.c, a.r, s.c, s.r) - dist(b.c, b.r, s.c, s.r));
+  let where: string | null = null, c = 0, r = 0;
+  if (ports.length) { c = ports[0].c; r = ports[0].r; where = ports[0].name; }
+  else if (shipDef(s).emporio) { [c, r] = S.emporio; where = 'emporio'; }
+  if (!where) return null;
+  s.c = c; s.r = r;
+  for (const p of passengers(s)) { p.c = c; p.r = r; }
+  return where;
+}
+/** Il bombardamento abbatte un edificio o distrugge parte delle merci. */
+export function bombard(col: Colony): string {
+  const blds = (Object.keys(col.b) as BuildingKey[]).filter(k => BLD[k].cost);
+  if (Math.random() < .4 && blds.length) {
+    const k = blds[Math.floor(Math.random() * blds.length)];
+    // l'edificio che dipende da questo crolla con lui
+    for (const d of [k, ...(Object.keys(BLD) as BuildingKey[]).filter(x => BLD[x].requires === k)]) delete col.b[d];
+    if (k === 'molo') { delete col.b.porto; delete col.b.cantiere_navale; }
+    if (k === 'porto') delete col.b.cantiere_navale;
+    if (!col.b.cantiere_navale) col.yard = null;
+    for (const u of colWorkers(col)) {
+      const j = u.job;
+      if (j && ((j.k === 'b' && !col.b[j.b]) || (!col.b.molo && j.k === 't' && TERR[T(j.c, j.r).t].water))) { u.job = bestJob(col, u); if (!u.job) u.inColony = 0; }
+    }
+    return 'abbatte ' + BLD[k].n.toLowerCase();
+  }
+  const g = GOODS.reduce((a, b) => (col.store[b] || 0) > (col.store[a] || 0) ? b : a);
+  const amt = Math.round((col.store[g] || 0) * .35);
+  if (amt >= 10) { col.store[g] -= amt; return 'manda in fiamme ' + amt + ' ' + GN[g].toLowerCase(); }
+  return 'colpisce solo le mura';
 }
 export function raidColony(col: Colony): string {
   const blds = (Object.keys(col.b) as BuildingKey[]).filter(k => BLD[k].cost && k !== 'palizzata');
@@ -99,7 +176,7 @@ export function captureColony(col: Colony, me: Owner) {
   const old = col.own; col.own = me;
   for (const u of colWorkers(col)) { u.own = me; u.path = null; }
   for (const u of mapUnitsAt(col.c, col.r)) if (u.own === old) {
-    if (u.type === 'nave') { u.c = S.emporio[0]; u.r = S.emporio[1]; u.path = null; for (const q of passengers(u)) { q.c = u.c; q.r = u.r; } }
+    if (u.type === 'nave') { u.path = null; if (!relocateShip(u)) { for (const q of passengers(u)) killUnit(q); killUnit(u); } }
     else { u.own = me; u.armed = 0; u.path = null; u.settler = null; u.task = null; }
   }
   if (old !== 'p' && !S.colonies.some(o => o.own === old) && !S.units.some(u => u.own === old)) log(FACT[old].n + ' non ha più colonie nell’arcipelago.');

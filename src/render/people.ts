@@ -40,6 +40,8 @@ const SKILL_LOOK: Record<SkillKey, Omit<Look, 'trousers'>> = {
   agronomo: { tunic: '#7a8a2c', hat: 'straw', hatCol: '#d9b25a', tool: 'fork', apron: '#c9b27a' },
   veterano: { tunic: '#2d3f5c', hat: 'tricorn', hatCol: '#1d1d1d', tool: 'none', belt: '#e6dcc4' },
   missionario: { tunic: '#4a3a2c', hat: 'top', hatCol: '#2a2119', tool: 'scroll', belt: '#c9b27a' },
+  maestro_ascia: { tunic: '#6e4a2a', hat: 'feather', hatCol: '#3b2a1e', tool: 'axe', apron: '#e0caa0', belt: '#3b2a1a' },
+  mastro_fabbro: { tunic: '#2f3438', hat: 'band', hatCol: '#a8762a', tool: 'hammer', apron: '#3e2a18', belt: '#c9a84a' },
 };
 
 export interface PersonOpts {
@@ -143,7 +145,7 @@ export function drawPerson(x: number, y: number, k: number, o: PersonOpts) {
   ctx.restore();
 }
 
-export interface ShipOpts { id: number; flag: string; face: number; moving: boolean; t: number; dim?: boolean; name?: string }
+export interface ShipOpts { id: number; flag: string; face: number; moving: boolean; t: number; dim?: boolean; name?: string; kind?: 'veliero' | 'mercantile' | 'vascello' }
 /** Veliero a due alberi; la scia compare solo quando naviga. */
 export function drawShip(x: number, y: number, k: number, o: ShipOpts) {
   ctx.save();
@@ -168,7 +170,11 @@ export function drawShip(x: number, y: number, k: number, o: ShipOpts) {
   // fasce del fasciame e bordo
   ctx.strokeStyle = '#a8774a'; ctx.lineWidth = lw(.022); ctx.beginPath(); ctx.moveTo(-.55, .0); ctx.lineTo(.58, .0); ctx.stroke();
   ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.moveTo(-.5, .12); ctx.lineTo(.47, .12); ctx.stroke();
-  for (const px of [-.2, .02, .24]) disc(px, .06, .022, '#1c120a');
+  if (o.kind === 'vascello') {
+    // fascia dipinta e batteria di cannoni
+    ctx.fillStyle = '#7a1f1a'; ctx.fillRect(-.5, .03, 1.02, .07);
+    for (let px = -.42; px < .48; px += .12) disc(px, .065, .024, '#120c08');
+  } else for (const px of [-.2, .02, .24]) disc(px, .06, .022, '#1c120a');
   // bompresso
   line(.6, -.1, .9, -.28, lw(.025), '#4a2f1a');
   // alberi e vele
@@ -181,7 +187,8 @@ export function drawShip(x: number, y: number, k: number, o: ShipOpts) {
     ctx.quadraticCurveTo(mx - w / 2 + .06, y0 + h / 2, mx - w / 2, y0); ctx.closePath(); ctx.fill(); ctx.stroke();
     line(mx - w / 2 - .02, y0, mx + w / 2 + .02, y0, lw(.02), '#4a2f1a');
   };
-  for (const [mx, top] of [[-.12, -.95], [.25, -.85]] as const) {
+  const masts: (readonly [number, number])[] = o.kind === 'mercantile' ? [[.05, -.8]] : [[-.12, -.95], [.25, -.85]];
+  for (const [mx, top] of masts) {
     line(mx, -.06, mx, top, lw(.035), '#4a2f1a');
     sail(mx, top, .34, .3, top + .12 > -.7 ? -.66 : -.72);
     sail(mx, top, .26, .18, top + .08);

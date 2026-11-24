@@ -2,7 +2,7 @@
 // Le regole (nomi, tele, punti di appoggio) sono quelle della "Scheda tecnica degli sprite di Approdi".
 // Se un'immagine manca, le funzioni restituiscono false e resta il disegno in codice.
 import { FACT } from '../engine/data';
-import { colWorkers, type Unit, type Colony, type Village } from '../engine/state';
+import { colWorkers, shipKind, type Unit, type Colony, type Village } from '../engine/state';
 import { faceOf, isMoving, clamp01, ease } from './anim';
 import { reduceMotion } from './terrain';
 
@@ -20,12 +20,14 @@ for (const [path, url] of Object.entries(urls)) keyUrl.set(path.replace(/^\/art\
 /** Indirizzo dell'immagine di una figura, scelta come sulla mappa (varianti e figure di riserva comprese). */
 export function personArtUrl(u: Unit): string | null {
   const kind = u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono');
-  const FB: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore', agronomo: 'agricoltore' };
+  const FB: Record<string, string> = { esploratore: 'colono', veterano: 'milizia', missionario: 'oratore', agronomo: 'agricoltore', maestro_ascia: 'falegname', mastro_fabbro: 'fabbro' };
   const pickVar = (base: string) => { const l = [base, ...[2, 3, 4, 5, 6, 7, 8, 9].map(i => base + '_' + i)].filter(k => keyUrl.has(k)); return l.length ? l[Math.abs(u.id | 0) % l.length] : null; };
   const k = pickVar('personaggi/' + kind) ?? (FB[kind] ? pickVar('personaggi/' + FB[kind]) : null) ?? pickVar('personaggi/colono');
   return k ? keyUrl.get(k)! : null;
 }
 export const artUrl = (key: string) => keyUrl.get(key) ?? null;
+/** Illustrazione della nave: quella del suo tipo, o il veliero finché manca. */
+export const shipArtUrl = (u: Unit) => artUrl('navi/' + shipKind(u)) ?? artUrl('navi/veliero');
 let ctx: CanvasRenderingContext2D;
 export function setArtCtx(c: CanvasRenderingContext2D) { ctx = c; }
 
@@ -179,10 +181,15 @@ export function artTreasure(x: number, y: number, s: number): boolean {
   return true;
 }
 
+/** Scala della nave sulla mappa rispetto al veliero. */
+const SHIP_SCALE = { veliero: 1, mercantile: .78, vascello: 1.12 } as const;
 export function artShip(u: Unit, x: number, y: number, s: number, dim: boolean): boolean {
-  if (!imgs.has('navi/veliero')) return false;
-  const col = companyColor(u.own) ?? '#1f7368', hasMask = imgs.has('navi/veliero_maschera');
-  const im = hasMask ? tinted('navi/veliero', col)! : get('navi/veliero')!;
+  const kind = shipKind(u), own = imgs.has('navi/' + kind), key = own ? 'navi/' + kind : 'navi/veliero';
+  if (!imgs.has(key)) return false;
+  // finché manca l'illustrazione del suo tipo, la nave usa il veliero in scala, con un contrassegno
+  s *= own ? 1 : SHIP_SCALE[kind];
+  const col = companyColor(u.own) ?? '#1f7368', hasMask = imgs.has(key + '_maschera');
+  const im = hasMask ? tinted(key, col)! : get(key)!;
   const face = faceOf(u.id), wy = y + s * .28;
   ctx.save(); if (dim) ctx.globalAlpha = .75;
   shadow(x, wy + s * .02, s * .55, s * .07, .16);

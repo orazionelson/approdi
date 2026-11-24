@@ -1,8 +1,8 @@
 // Intelligenza delle compagnie rivali.
-import { W, H, DIFF, TERR, BLD, BASEP, FACT, RIVALS, SKILL_KEYS, SKILL, HOLDS, HORSES_PER_RIDER } from './data';
+import { W, H, DIFF, TERR, BLD, BASEP, FACT, RIVALS, HIRE_KEYS, SKILL, HORSES_PER_RIDER } from './data';
 import type { BuildingKey, Good, Owner, Company, SkillKey } from './data';
 import { nbrs, dist, type Pt } from './hex';
-import { S, T, C, colonyAt, villageAt, mapUnitsAt, colWorkers, addUnit, killUnit, log, maxMP, sellP, buyP, passengers, roomFor, isEmporio, holdsUsed, expertPrice, type Colony, type Unit, type Faction, type Job } from './state';
+import { S, T, C, colonyAt, villageAt, mapUnitsAt, colWorkers, addUnit, killUnit, log, maxMP, sellP, buyP, passengers, roomFor, isEmporio, holdsUsed, holdsOf, expertPrice, type Colony, type Unit, type Faction, type Job } from './state';
 import { mountUnit, bldWorkers, makeColony, joinColony, bestJob, canFound, startFounding, centerOut, workerTileOut, goodsOfTile, tileYield, canAfford, calcColony, capOf } from './colony';
 import { findPath, advance } from './movement';
 import { aiSell, aiBuy, aiRecruit, aiRecruitPrice } from './market';
@@ -221,7 +221,7 @@ function runCompany(f: Company, F: Faction, trade = false) {
   for (const col of cols) aiColony(col, F, trade);
   for (const u of S.units.filter(x => x.own === f && !x.inColony && !x.mission && !x.aboard)) {
     u.mp = maxMP(u);
-    if (u.type === 'nave') { if (!u.stuck) aiShip(u, f, F); }
+    if (u.type === 'nave') { if (!u.stuck && !u.dmg) aiShip(u, f, F); }
     else aiUnit(u, f, F);
   }
   if (cols.length && cols.length < 4 && !S.units.some(u => u.own === f && (u.settler || u.task))) {
@@ -235,7 +235,7 @@ function runCompany(f: Company, F: Faction, trade = false) {
   if (cols.length && !hasShip(f) && F.gold >= 380 && Math.random() < .3) {
     // le reclute vanno alla colonia più piccola, così le nuove crescono
     const o = cols.slice().sort((x, y) => colWorkers(x).length - colWorkers(y).length)[0];
-    const u = addUnit('colono', o.c, o.r, Math.random() < .3 ? SKILL_KEYS[Math.floor(Math.random() * SKILL_KEYS.length)] : null, f);
+    const u = addUnit('colono', o.c, o.r, Math.random() < .3 ? HIRE_KEYS[Math.floor(Math.random() * HIRE_KEYS.length)] : null, f);
     F.gold -= 350; joinColony(u, o);
   }
 }
@@ -270,7 +270,7 @@ function keepOf(col: Colony, g: Good): number {
   }
 }
 const SELLABLE: Good[] = ['tessuti', 'pellicce', 'attrezzi', 'fibra', 'minerale', 'legno'];
-const shipsOf = (f: Company) => S.units.filter(u => u.own === f && u.type === 'nave' && !u.stuck);
+const shipsOf = (f: Company) => S.units.filter(u => u.own === f && u.type === 'nave' && !u.stuck && !u.dmg);
 export const hasShip = (f: Company) => shipsOf(f).length > 0;
 
 /** Cosa serve alle colonie: la nave lo compra all'Emporio e lo porta alla colonia indicata. */
@@ -331,11 +331,11 @@ function aiShip(u: Unit, f: Company, F: Faction) {
     const reserve = need ? 250 : 0;
     let n = 0;
     const expert = aiExpertWanted(f);
-    if (expert && F.gold >= aiExpertPrice(f) + reserve && holdsUsed(u) < HOLDS - 1) {
+    if (expert && F.gold >= aiExpertPrice(f) + reserve && holdsUsed(u) < holdsOf(u) - 1) {
       F.gold -= aiExpertPrice(f); aiStats.sRec += aiExpertPrice(f); aiStats.recruits++; n++;
       const e = addUnit('colono', u.c, u.r, expert, f); e.aboard = u.id; e.mp = 0;
     }
-    while (n < 3 && F.gold >= aiRecruitPrice(f) + reserve && holdsUsed(u) < HOLDS - (need ? 1 : 0)) {
+    while (n < 3 && F.gold >= aiRecruitPrice(f) + reserve && holdsUsed(u) < holdsOf(u) - (need ? 1 : 0)) {
       const skill = Math.random() < .25 ? (['agricoltore', 'boscaiolo', 'falegname', 'pescatore'] as SkillKey[])[Math.floor(Math.random() * 4)] : null;
       if (!aiRecruit(F, u, skill)) break;
       n++; aiStats.recruits++; aiStats.sRec += aiRecruitPrice(f);

@@ -4,7 +4,7 @@ import { idx } from './hex';
 import type { Good, Rival } from './data';
 import { genMap } from './mapgen';
 import { S, setState, addUnit, killUnit, log, updateVis, maxMP, colWorkers, unitName, type GameState } from './state';
-import { calcColony, bestJob, capOf, completeFoundings } from './colony';
+import { calcColony, bestJob, capOf, completeFoundings, yardTurn, repairTurn } from './colony';
 import { advance } from './movement';
 import { rivalsTurn, seedRivals } from './ai';
 import { nativesTurn } from './natives';
@@ -48,6 +48,7 @@ function produce() {
       else L(col.name + ': il cibo è finito. Sposta il colono su un terreno che dia cibo.');
     } else if (r.net.cibo < 0 && col.store.cibo + r.net.cibo * 2 < 0) L(col.name + ': le scorte di cibo finiranno tra pochi turni.');
     studyTurn(col, u => { u.job = bestJob(col, u); if (!u.job) u.inColony = 0; });
+    yardTurn(col);
     // scuderia: i cavalli si moltiplicano usando il cibo in avanzo
     if (col.b.scuderia && (col.store.cavalli || 0) >= 2 && r.net.cibo > 0) {
       const born = Math.min(r.net.cibo, 2 + Math.floor((col.store.cavalli || 0) / 20));
@@ -73,6 +74,7 @@ function produce() {
 export function endTurn() {
   produce();
   completeFoundings();
+  repairTurn();
   recoverMarket();
   S.turn++;
   finishMissions();

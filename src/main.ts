@@ -67,9 +67,10 @@ on(e => {
         burst(x, y + 6, 10, '150,122,84', { up: .015, spread: 1.5, size: 3, life: 800 });
         const mine = e.attacker === 'p' ? e.win : e.defender === 'p' ? !e.win : null;
         const col = mine === null ? '#fff6dc' : mine ? '#9be37a' : '#ff8a70';
-        const text = e.kind === 'raid' ? 'Razzia!' : e.kind === 'capture' ? 'Conquistata!' : e.kind === 'village' && e.win ? 'Distrutto' : e.win ? 'Vittoria' : 'Respinto';
+        const text = e.kind === 'bombard' ? (e.win ? 'Bombardata!' : 'Respinto') : e.kind === 'naval' ? (e.win ? 'Colpita!' : 'Respinto') : e.kind === 'raid' ? 'Razzia!' : e.kind === 'capture' ? 'Conquistata!' : e.kind === 'village' && e.win ? 'Distrutto' : e.win ? 'Vittoria' : 'Respinto';
         floatText(x, y, text, col, 2400);
-        if (e.kind === 'raid') { burn(x, y + 4); play('war', .5); }
+        if (e.kind === 'raid' || (e.kind === 'bombard' && e.win)) { burn(x, y + 4); play('war', .5); }
+        if (e.kind === 'naval' || e.kind === 'bombard') burst(ax, ay - 4, 14, '235,235,230', { up: .03, spread: 1.2, size: 6, life: 1600 });
         if (e.kind === 'capture') { burst(x, y, 24, '200,200,200', { up: .03, spread: 2.2, size: 6, life: 1800 }); startRise(C(S.colonies.find(o => o.c === e.c && o.r === e.r)?.id ?? -1)?.id ?? -1); }
         flags.dirty = true;
       }, reduceMotion ? 0 : 230);
@@ -84,6 +85,15 @@ on(e => {
       // passando a uno stadio più grande, il paese si ricompone
       if ([3, 6, 10].includes(e.pop)) startRise(col.id);
       if (col.own === 'p') play('grow');
+      break;
+    }
+    case 'launched': {
+      const col = C(e.colonyId);
+      if (!col || !(col.own === 'p' || isVisible(col.c, col.r))) break;
+      const [x, y] = wc(col.c, col.r);
+      floatText(x, y, 'Varo!', col.own === 'p' ? '#9be37a' : '#fff6dc', 2200);
+      burst(x, y + 8, 20, '220,240,250', { up: .03, spread: 1.8, size: 3, life: 1200 });
+      if (col.own === 'p') play('build');
       break;
     }
     case 'blocked': if (selUnit()?.id === e.id) toast('Percorso bloccato.'); break;

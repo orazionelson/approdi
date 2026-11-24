@@ -1,11 +1,11 @@
 // Comandi del giocatore: pulsanti, tasti, tocchi sulla mappa.
-import type { Good, Rival, SkillKey, BuildingKey } from '../engine/data';
-import { S, T, U, C, colWorkers, colonyAt, myUnitsAt, shipAt, isEmporio, unitName, log, type Unit } from '../engine/state';
+import type { Good, Rival, SkillKey, BuildingKey, ShipKind } from '../engine/data';
+import { S, T, U, C, colWorkers, colonyAt, myUnitsAt, isEmporio, unitName, log, type Unit } from '../engine/state';
 import { TERR } from '../engine/data';
 import { endTurn, movable, newGame, serialize, deserialize } from '../engine/game';
 import { orderMove, findPath } from '../engine/movement';
-import { startFounding, cancelFounding, joinColony, assignJob, setJobGood, leaveColony, boardShip, armUnit, disarmUnit, mountUnit, dismountUnit, build, loadCargo, unloadCargo } from '../engine/colony';
-import { declareWar, makePeace, giftVillage, foreignAt, ownerOf, resolveAttack, type Foreign } from '../engine/combat';
+import { startFounding, cancelFounding, joinColony, assignJob, setJobGood, leaveColony, boardShip, armUnit, disarmUnit, mountUnit, dismountUnit, build, loadCargo, unloadCargo, orderShip } from '../engine/colony';
+import { declareWar, makePeace, giftVillage, foreignAt, navalTarget, posOf, ownerOf, resolveAttack, type Foreign } from '../engine/combat';
 import { sell, buy, recruit } from '../engine/market';
 import { updateVis } from '../engine/state';
 import { cam, centerOn, ensureVisible, flags, pickHex, zoomAt, view } from '../render/camera';
@@ -15,7 +15,7 @@ import { animateScene } from './scene';
 import { startDrain } from '../engine/missions';
 import { play, audio, setMusic, setSfx, unlockAudio } from '../audio/sound';
 import { settings, setSeaAnim } from '../render/terrain';
-import { ui, selUnit } from './state';
+import { ui, selUnit, portShip } from './state';
 import { refresh, renderLog, toast, $ } from './hud';
 import { openModal, closeModal, renderModal } from './modals';
 
@@ -63,11 +63,11 @@ export function endTurnUI(keepColony = false) {
   refresh();
 }
 function askAttack(u: Unit, f: Foreign) {
-  const [c, r] = f.k === 'col' ? [f.col.c, f.col.r] : f.k === 'vil' ? [f.v.c, f.v.r] : [f.us[0].c, f.us[0].r];
+  const [c, r] = posOf(f);
   ui.pending = { uid: u.id, c, r }; openModal('attack');
 }
 export function onAttackPrompt(unitId: number, c: number, r: number) {
-  const u = U(unitId), f = foreignAt(c, r, 'p');
+  const u = U(unitId), f = u ? navalTarget(u, c, r) ?? foreignAt(c, r, 'p') : null;
   if (u && f && selUnit() === u) askAttack(u, f);
 }
 function moveSelected(u: Unit, c: number, r: number) {
@@ -169,10 +169,12 @@ export function initActions() {
       case 'colview': ui.colonyView = ui.colonyView === 'scena' ? 'elenco' : 'scena'; try { localStorage.setItem('approdi.colonyView', ui.colonyView); } catch { /* ignora */ } ui.picked = null; ui.plot = null; renderModal(); break;
       case 'good': { e.stopPropagation(); const u = U(id); if (u) setJobGood(u, el.dataset.g as Good); refresh(); break; }
       case 'leave': { const u = ui.picked ? U(ui.picked) : undefined; if (u) { if (u.aboard) { u.aboard = 0; u.mp = 0; } else { const err = leaveColony(u); if (err) toast(err); } } ui.picked = null; refresh(); break; }
-      case 'boardp': { const u = ui.picked ? U(ui.picked) : undefined, s = colM ? shipAt(colM.c, colM.r) : undefined; if (u && s) { const err = boardShip(u, s); if (err) toast(err); } ui.picked = null; refresh(); break; }
+      case 'boardp': { const u = ui.picked ? U(ui.picked) : undefined, s = id ? U(id) : colM ? portShip(colM) : undefined; if (u && s) { const err = boardShip(u, s); if (err) toast(err); } ui.picked = null; refresh(); break; }
       case 'build': if (colM) { if (build(colM, el.dataset.b as BuildingKey)) { play('build'); ui.plot = null; } refresh(); } break;
-      case 'load': if (colM) { loadCargo(colM, el.dataset.g as Good); refresh(); } break;
-      case 'unload': if (colM) { if (unloadCargo(colM, el.dataset.g as Good)) toast('Oltre la capienza: l’eccesso andrà perso a fine turno.'); refresh(); } break;
+      case 'dockship': e.stopPropagation(); ui.dockShip = id; renderModal(); break;
+      case 'ordership': if (colM) { const err = orderShip(colM, el.dataset.k as ShipKind); if (err) toast(err); else play('hammer'); refresh(); } break;
+      case 'load': if (colM) { loadCargo(colM, el.dataset.g as Good, portShip(colM)); refresh(); } break;
+      case 'unload': if (colM) { if (unloadCargo(colM, el.dataset.g as Good, portShip(colM))) toast('Oltre la capienza: l’eccesso andrà perso a fine turno.'); refresh(); } break;
       case 'sell': { const s = U(ui.modalArg as number); if (s) { sell(s, el.dataset.g as Good, s.cargo?.[el.dataset.g as Good] || 0); play('coin'); refresh(); } break; }
       case 'buy': { const s = U(ui.modalArg as number); if (s) { const err = buy(s, el.dataset.g as Good, 100); if (err) toast(err); else play('coin'); refresh(); } break; }
       case 'recruit': { const s = U(ui.modalArg as number); if (s) { const err = recruit(s, (el.dataset.s || null) as SkillKey | null); if (err) toast(err); else play('recruit'); refresh(); } break; }
@@ -180,7 +182,7 @@ export function initActions() {
       case 'peace': { const err = makePeace(el.dataset.f as Rival); if (err) toast(err); refresh(); break; }
       case 'gift': { const err = giftVillage(el.dataset.v!); if (err) toast(err); refresh(); break; }
       case 'doattack': {
-        const p = ui.pending, u = p ? U(p.uid) : undefined, f = p ? foreignAt(p.c, p.r, 'p') : null;
+        const p = ui.pending, u = p ? U(p.uid) : undefined, f = p && u ? navalTarget(u, p.c, p.r) ?? foreignAt(p.c, p.r, 'p') : null;
         closeModal();
         if (u && f && u.mp > 0) { const o = ownerOf(f); if (o !== 'n' && o !== 'p' && !S.fac[o].war) declareWar(o); resolveAttack(u, f); updateVis(); }
         ui.pending = null; refresh(); break;

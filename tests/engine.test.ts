@@ -310,3 +310,132 @@ describe('paludi e deserti', () => {
     expect(S.map[i].searched).toBe(1);
   });
 });
+
+import { buildBlock, orderShip, loadCargo } from '../src/engine/colony';
+import { navalTarget, attackStr } from '../src/engine/combat';
+import { orderMove } from '../src/engine/movement';
+import { canEnter } from '../src/engine/movement';
+import { holdsOf, boardBlock, roomFor } from '../src/engine/state';
+import { SHIPS, REPAIR_TURNS } from '../src/engine/data';
+
+/** Una colonia costiera del giocatore con molo, e la casella d'acqua vicina. */
+function port() {
+  newGame(5);
+  for (const t of S.map) t.seen = 1;
+  const [c, r, w] = coastalSite();
+  for (const u of S.units.filter(x => x.own === 'p')) { u.c = c; u.r = r; }
+  const col = makeColony('p', c, r); joinColony(addUnit('colono', c, r), col);
+  col.b.molo = 1; col.store.cibo = 150;
+  return { col, c, r, w };
+}
+
+describe('mastri, porto e cantiere navale', () => {
+  it('al Collegio solo il falegname diventa maestro d’ascia e solo il fabbro mastro fabbro', () => {
+    const { col, c, r } = port();
+    col.b.scuola = 1; col.b.collegio = 1;
+    expect(coursesFor(col, addUnit('colono', c, r, 'falegname')).map(x => x.to)).toContain('maestro_ascia');
+    expect(coursesFor(col, addUnit('colono', c, r, 'fabbro')).map(x => x.to)).toContain('mastro_fabbro');
+    expect(coursesFor(col, addUnit('colono', c, r, 'boscaiolo')).map(x => x.to)).not.toContain('maestro_ascia');
+    col.b.scuola = 1; col.b.collegio = undefined;
+    expect(coursesFor(col, addUnit('colono', c, r, 'falegname')).map(x => x.to)).not.toContain('maestro_ascia');
+  });
+  it('porto e cantiere richiedono entrambi i mastri; il porto migliora la pesca', () => {
+    const { col, c, r, w } = port();
+    col.store.assi = 400; col.store.attrezzi = 200;
+    expect(buildBlock(col, 'porto')).toMatch(/maestro/);
+    joinColony(addUnit('colono', c, r, 'maestro_ascia'), col);
+    expect(buildBlock(col, 'porto')).toMatch(/maestro/);
+    joinColony(addUnit('colono', c, r, 'mastro_fabbro'), col);
+    expect(buildBlock(col, 'cantiere_navale')).toMatch(/Porto/);
+    const fisher = addUnit('colono', c, r, 'pescatore');
+    T(w[0], w[1]).owner = col.id;
+    expect(assignJob(col, fisher, { k: 't', c: w[0], r: w[1] })).toBeNull();
+    const before = calcColony(col).prod.cibo!;
+    expect(build(col, 'porto')).toBe(true);
+    const fishers = colWorkers(col).filter(u => u.job && u.job.k === 't' && TERR[T(u.job.c, u.job.r).t].water).length;
+    expect(fishers).toBeGreaterThan(0);
+    expect(calcColony(col).prod.cibo).toBe(before + fishers);
+    expect(build(col, 'cantiere_navale')).toBe(true);
+  });
+  it('il cantiere vara un mercantile dopo i suoi turni, solo con un maestro d’ascia', () => {
+    const { col, c, r } = port();
+    col.b.porto = 1; col.b.cantiere_navale = 1; col.store.assi = 300; col.store.attrezzi = 200;
+    expect(orderShip(col, 'mercantile')).toBeNull();
+    expect(orderShip(col, 'vascello')).toMatch(/già una nave/);
+    endTurn();
+    expect(col.yard!.left).toBe(SHIPS.mercantile.turns); // fermo: manca il maestro d'ascia
+    joinColony(addUnit('colono', c, r, 'maestro_ascia'), col);
+    for (let i = 0; i < SHIPS.mercantile.turns!; i++) endTurn();
+    const m = S.units.find(u => u.ship === 'mercantile' && u.own === 'p')!;
+    expect(m).toBeTruthy();
+    expect(m.name).toBe('Rondine');
+    expect(col.yard).toBeFalsy();
+    expect(holdsOf(m)).toBe(2);
+    expect(maxMP(m)).toBe(7);
+    // non va all'Emporio, ma carica merci
+    expect(canEnter(m, S.emporio[0], S.emporio[1], true)).toBe(false);
+    col.store.legno = 150; loadCargo(col, 'legno', m);
+    expect(m.cargo!.legno).toBe(100);
+  });
+  it('il vascello imbarca solo milizie, non porta merci e attacca le navi nemiche', () => {
+    const { col, c, r, w } = port();
+    const v = addUnit('nave', c, r, null, 'p', 'vascello'); v.mp = 6;
+    expect(roomFor(v, 'legno')).toBe(0);
+    const colono = addUnit('colono', c, r);
+    expect(boardBlock(colono, v)).toMatch(/milizie/);
+    colono.armed = 1;
+    expect(boardBlock(colono, v)).toBeNull();
+    expect(attackStr(v)).toBe(4);
+    // una nave rivale accanto, in guerra
+    const enemy = addUnit('nave', w[0], w[1], null, 'r1'); enemy.cargo = { tessuti: 100 };
+    S.fac.r1.war = 1;
+    const f = navalTarget(v, w[0], w[1]);
+    expect(f && f.k).toBe('ship');
+    const res = orderMove(v, w[0], w[1]);
+    expect('attack' in res).toBe(true);
+    // con un porto la nave sconfitta ripara, senza porto (veliero) torna all'Emporio
+    const rivalPort = makeColony('r1', ...((): [number, number] => { const i = S.map.findIndex((t, k) => !TERR[t.t].water && t.t !== 'emporio' && !t.owner && dist(k % W, (k / W) | 0, c, r) > 6); return [i % W, (i / W) | 0]; })());
+    rivalPort.b.molo = 1; rivalPort.b.porto = 1;
+    expect(resolveAttack(v, f!, 0)).toBe(true);
+    expect(enemy.dmg).toBe(REPAIR_TURNS);
+    expect(enemy.cargo).toEqual({});
+    expect([enemy.c, enemy.r]).toEqual([rivalPort.c, rivalPort.r]);
+    expect(maxMP(enemy)).toBe(0);
+    for (let i = 0; i < REPAIR_TURNS; i++) endTurn();
+    expect(enemy.dmg).toBeFalsy();
+    expect(col.own).toBe('p');
+  });
+  it('un vascello sconfitto senza porti affonda con chi è a bordo', () => {
+    const { c, r, w } = port();
+    const v = addUnit('nave', c, r, null, 'p', 'vascello'); v.mp = 6;
+    const mil = addUnit('colono', c, r); mil.armed = 1; mil.aboard = v.id;
+    const enemy = addUnit('nave', w[0], w[1], null, 'r1', 'vascello');
+    S.fac.r1.war = 1;
+    expect(resolveAttack(v, navalTarget(v, w[0], w[1])!, .99)).toBe(false);
+    expect(S.units.includes(v)).toBe(false);
+    expect(S.units.includes(mil)).toBe(false);
+    expect(S.units.includes(enemy)).toBe(true);
+  });
+  it('il bombardamento non conquista la colonia', () => {
+    newGame(5);
+    for (const t of S.map) t.seen = 1;
+    const [c, r, w] = coastalSite();
+    const col = makeColony('r1', c, r); joinColony(addUnit('colono', c, r, null, 'r1'), col);
+    col.b.molo = 1; col.store.assi = 100;
+    const v = addUnit('nave', w[0], w[1], null, 'p', 'vascello'); v.mp = 6;
+    S.fac.r1.war = 1;
+    const f = navalTarget(v, c, r)!;
+    expect(f.k).toBe('col');
+    expect(resolveAttack(v, f, 0)).toBe(true);
+    expect(col.own).toBe('r1');
+    expect(S.colonies.includes(col)).toBe(true);
+  });
+  it('i salvataggi senza tipo di nave caricano il veliero', () => {
+    newGame(5);
+    const txt = serialize();
+    expect(deserialize(txt)).toBe(true);
+    const s = S.units.find(u => u.type === 'nave' && u.own === 'p')!;
+    expect(holdsOf(s)).toBe(4);
+    expect(canEnter(s, S.emporio[0], S.emporio[1], true)).toBe(true);
+  });
+});

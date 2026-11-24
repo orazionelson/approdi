@@ -35,8 +35,9 @@ export const RES: Record<ResKey, { n: string; g: Good; a: number; col: string }>
   cotone: { n: 'Cotone selvatico', g: 'fibra', a: 3, col: '#ffffff' },
 };
 
-export type BuildingKey = 'falegnameria' | 'fucina' | 'tessitoria' | 'consiglio' | 'palizzata' | 'magazzino' | 'molo' | 'scuderia' | 'officine' | 'scuola' | 'collegio' | 'accademia';
-export interface BuildingDef { n: string; in?: Good; out?: Good; work?: boolean; start?: boolean; cost?: GoodMap; d: string; requires?: BuildingKey }
+export type BuildingKey = 'falegnameria' | 'fucina' | 'tessitoria' | 'consiglio' | 'palizzata' | 'magazzino' | 'molo' | 'porto' | 'cantiere_navale' | 'scuderia' | 'officine' | 'scuola' | 'collegio' | 'accademia';
+/** masters: per costruirlo servono in colonia un maestro d'ascia e un mastro fabbro */
+export interface BuildingDef { n: string; in?: Good; out?: Good; work?: boolean; start?: boolean; cost?: GoodMap; d: string; requires?: BuildingKey; masters?: boolean }
 export const BLD: Record<BuildingKey, BuildingDef> = {
   falegnameria: { n: 'Falegnameria', in: 'legno', out: 'assi', work: true, start: true, d: 'Legname → Assi' },
   fucina: { n: 'Fucina', in: 'minerale', out: 'attrezzi', work: true, start: true, d: 'Minerale → Attrezzi' },
@@ -45,15 +46,17 @@ export const BLD: Record<BuildingKey, BuildingDef> = {
   palizzata: { n: 'Palizzata', cost: { assi: 60 }, d: 'Raddoppia la difesa della colonia' },
   magazzino: { n: 'Magazzino', cost: { assi: 60 }, d: 'Capienza delle merci da 100 a 200' },
   molo: { n: 'Molo', cost: { assi: 40 }, d: 'Permette di pescare: senza molo i tratti di mare non si lavorano' },
+  porto: { n: 'Porto', cost: { assi: 80, attrezzi: 40 }, requires: 'molo', masters: true, d: 'Pesca più ricca (+1 cibo da ogni tratto di mare lavorato); qui le navi danneggiate si riparano' },
+  cantiere_navale: { n: 'Cantiere navale', cost: { assi: 120, attrezzi: 60 }, requires: 'porto', masters: true, d: 'Vara mercantili e vascelli; ripara le navi come il porto' },
   scuderia: { n: 'Scuderia', cost: { assi: 40 }, d: 'Con almeno 2 cavalli in stalla, i cavalli si moltiplicano usando il cibo in avanzo' },
   officine: { n: 'Officine', cost: { assi: 80, attrezzi: 40 }, d: '+50% su falegnameria, fucina e tessitoria' },
   scuola: { n: 'Scuola', work: true, cost: { assi: 60 }, d: 'Un colono senza mestiere studia 4 turni e diventa esperto in un mestiere di base' },
-  collegio: { n: 'Collegio', cost: { assi: 100, attrezzi: 40 }, requires: 'scuola', d: 'Un esperto studia 6 turni e diventa veterano o esploratore' },
+  collegio: { n: 'Collegio', cost: { assi: 100, attrezzi: 40 }, requires: 'scuola', d: 'Un esperto studia 6 turni e diventa veterano o esploratore; un falegname diventa maestro d’ascia, un fabbro mastro fabbro' },
   accademia: { n: 'Accademia', cost: { assi: 150, attrezzi: 60, tessuti: 40 }, requires: 'collegio', d: 'Un esperto studia 8 turni e diventa oratore o missionario' },
 };
 export const BUILDING_KEYS = Object.keys(BLD) as BuildingKey[];
 
-export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore' | 'esploratore' | 'veterano' | 'missionario' | 'agronomo';
+export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore' | 'esploratore' | 'veterano' | 'missionario' | 'agronomo' | 'maestro_ascia' | 'mastro_fabbro';
 export interface SkillDef { n: string; g?: Good; b?: BuildingKey; land?: boolean; water?: boolean; col: string }
 export const SKILL: Record<SkillKey, SkillDef> = {
   agricoltore: { n: 'Agricoltore', g: 'cibo', land: true, col: '#d9a92c' },
@@ -69,10 +72,33 @@ export const SKILL: Record<SkillKey, SkillDef> = {
   veterano: { n: 'Veterano', col: '#2d3f5c' },
   missionario: { n: 'Missionario', col: '#5b4a3a' },
   agronomo: { n: 'Agronomo', g: 'cibo', land: true, col: '#7a8a2c' },
+  maestro_ascia: { n: 'Maestro d’ascia', b: 'falegnameria', col: '#9a5f2c' },
+  mastro_fabbro: { n: 'Mastro fabbro', b: 'fucina', col: '#24303a' },
 };
+/** I mastri si formano solo al Collegio: non si assoldano all'Emporio e non si incontrano tra i naufraghi. */
+export const MASTERS: SkillKey[] = ['maestro_ascia', 'mastro_fabbro'];
 /** Cavalli che servono per montare in sella, e che tornano nella stalla quando si smonta. */
 export const HORSES_PER_RIDER = 25;
 export const SKILL_KEYS = Object.keys(SKILL) as SkillKey[];
+/** Mestieri che si possono assoldare all'Emporio o trovare per caso. */
+export const HIRE_KEYS = SKILL_KEYS.filter(k => !MASTERS.includes(k));
+
+/**
+ * Navi. holds = stive; goods = trasporta merci; emporio = può andare all'Emporio della Compagnia;
+ * atk/def = forza in battaglia (0 = non attacca); cost e turns = varo nel cantiere navale.
+ */
+export type ShipKind = 'veliero' | 'mercantile' | 'vascello';
+export interface ShipDef { n: string; holds: number; mp: number; goods: boolean; emporio: boolean; atk: number; def: number; cost?: GoodMap; turns?: number; names: string[]; d: string }
+export const SHIPS: Record<ShipKind, ShipDef> = {
+  veliero: { n: 'Veliero', holds: 4, mp: 6, goods: true, emporio: true, atk: 0, def: 1, names: ['Gabbiano'], d: 'Attraversa l’oceano fino all’Emporio della Compagnia' },
+  mercantile: { n: 'Mercantile', holds: 2, mp: 7, goods: true, emporio: false, atk: 0, def: 1, cost: { assi: 100, attrezzi: 30 }, turns: 3,
+    names: ['Rondine', 'Alcione', 'Tortora', 'Allodola', 'Fringuello', 'Cinciallegra', 'Pettirosso'], d: 'Piccola e veloce: porta merci e coloni da una colonia all’altra e li sbarca su qualunque costa. Non va all’Emporio' },
+  vascello: { n: 'Vascello', holds: 2, mp: 6, goods: false, emporio: false, atk: 4, def: 3, cost: { assi: 160, attrezzi: 100 }, turns: 5,
+    names: ['Ardito', 'Tenace', 'Fulmine', 'Sentinella', 'Impavido', 'Saetta', 'Audace'], d: 'Nave da guerra: trasporta milizie, attacca navi nemiche e bombarda le colonie sulla costa' },
+};
+export const SHIP_KEYS = Object.keys(SHIPS) as ShipKind[];
+/** Turni di riparazione di una nave sconfitta. */
+export const REPAIR_TURNS = 4;
 
 export const COLONY_NAMES = ['Primo Approdo', 'Porto Ventoso', 'Cala Grigia', 'Lunafonda', 'Capo Mirto', 'Valsorgente', 'Rocca Salsa', 'Brezzamarina', 'Sette Pini', 'Punta Ambra', 'Riva Lenta', 'Fondoscuro', 'Altopiano', 'Ultima Luce'];
 export const VILLAGE_NAMES = ['Aru', 'Tesse', 'Moharen', 'Ilu', 'Kavet', 'Nunsa', 'Orrè', 'Saluan', 'Teyo', 'Wakami', 'Ebrin', 'Qolo'];

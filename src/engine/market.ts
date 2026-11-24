@@ -1,7 +1,7 @@
 // Commercio con l'Emporio della Compagnia.
-import { BASEP, GN, HOLDS } from './data';
+import { BASEP, GN } from './data';
 import type { Good, SkillKey } from './data';
-import { S, sellP, buyP, effTax, roomFor, holdsUsed, colonistPrice, expertPrice, addUnit, log, unitName, type Unit } from './state';
+import { S, sellP, buyP, effTax, roomFor, holdsUsed, holdsOf, colonistPrice, expertPrice, addUnit, log, unitName, type Unit } from './state';
 
 export function sell(ship: Unit, g: Good, amount: number) {
   const amt = Math.min(amount, ship.cargo?.[g] || 0);
@@ -25,7 +25,7 @@ export function buy(ship: Unit, g: Good, amount: number): string | null {
 export function recruit(ship: Unit, skill: SkillKey | null): string | null {
   const price = skill ? expertPrice() : colonistPrice();
   if (S.gold < price) return 'Oro insufficiente.';
-  if (holdsUsed(ship) >= HOLDS) return 'Stive piene.';
+  if (holdsUsed(ship) >= holdsOf(ship)) return 'Stive piene.';
   S.gold -= price; S.recruits++;
   const u = addUnit('colono', ship.c, ship.r, skill); u.aboard = ship.id; u.mp = 0;
   log(unitName(u) + ' si imbarca sulla ' + unitName(ship) + ' per ' + price + ' monete.');
@@ -54,7 +54,7 @@ export function aiBuy(F: Wallet, ship: Unit, g: Good, amount: number) {
 export const aiRecruitPrice = (f: string) => f === 'p' ? colonistPrice() : 350;
 export function aiRecruit(F: Wallet, ship: Unit, skill: SkillKey | null) {
   const price = aiRecruitPrice(ship.own);
-  if (F.gold < price || holdsUsed(ship) >= HOLDS) return null;
+  if (F.gold < price || holdsUsed(ship) >= holdsOf(ship)) return null;
   F.gold -= price; if (ship.own === 'p') S.recruits++;
   const u = addUnit('colono', ship.c, ship.r, skill, ship.own); u.aboard = ship.id; u.mp = 0;
   return u;

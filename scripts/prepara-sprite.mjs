@@ -12,8 +12,8 @@ import { join, parse } from 'node:path';
 const IN = process.argv[2] || 'art/originali';
 const OUT = process.argv[3] || 'art';
 
-const PEOPLE = ['agronomo', 'veterano', 'missionario', 'esploratore', 'cavaliere', 'cavaliere_armato', 'colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
-const BUILDINGS = ['falegnameria', 'fucina', 'tessitoria', 'consiglio', 'palizzata_edificio', 'magazzino', 'molo', 'scuderia', 'officine', 'scuola', 'collegio', 'accademia'];
+const PEOPLE = ['maestro_ascia', 'mastro_fabbro', 'agronomo', 'veterano', 'missionario', 'esploratore', 'cavaliere', 'cavaliere_armato', 'colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
+const BUILDINGS = ['falegnameria', 'fucina', 'tessitoria', 'consiglio', 'palizzata_edificio', 'magazzino', 'molo', 'porto', 'cantiere_navale', 'scuderia', 'officine', 'scuola', 'collegio', 'accademia'];
 const PLACES = ['palizzata', 'colonia_1', 'colonia_2', 'colonia_3', 'colonia_4', 'palizzata_retro', 'palizzata_fronte', 'cantiere_1', 'cantiere_2', 'cantiere_3', 'villaggio_1', 'villaggio_2', 'villaggio_3', 'emporio'];
 
 // Tele della scheda tecnica (già a doppia definizione rispetto a come appaiono sullo schermo).
@@ -35,6 +35,8 @@ const AUTO_MASK = {
   cavaliere_armato: { hue: [195, 255], sat: .15, val: .08, what: 'la giubba blu' },
   // bandiere bianche: chiare, poco sature, nella parte alta del soggetto (top = frazione dell'altezza)
   veliero: { satMax: .16, val: .55, top: .16, blob: true, what: 'la bandiera' },
+  mercantile: { satMax: .16, val: .55, top: .16, blob: true, what: 'la bandiera' },
+  vascello: { satMax: .16, val: .55, top: .16, blob: true, what: 'la bandiera' },
   colonia_1: { satMax: .16, val: .55, top: .22, blob: true, what: 'la bandiera' },
 };
 // Le colonie crescono con lo stadio: l'avamposto occupa meno spazio della cittadina.
@@ -97,7 +99,7 @@ function classify(name) {
   const base = name.replace(/_maschera$/, '');
   const root = base.replace(/_cammina_\d$/, '').replace(/_martella_\d$/, '').replace(/_\d$/, '');
   if (PEOPLE.includes(root) || /^colono_martella_\d$/.test(base)) return 'person';
-  if (root === 'veliero') return 'ship';
+  if (['veliero', 'mercantile', 'vascello'].includes(root)) return 'ship';
   if (base === 'rovine' || base === 'tesoro') return 'ruin';
   if (BUILDINGS.includes(base)) return 'building';
   if (PLACES.includes(base) || /^villaggio_\d$/.test(base)) return 'place';

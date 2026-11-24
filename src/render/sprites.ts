@@ -1,6 +1,7 @@
 // Sprite disegnati su canvas 2D, sopra il terreno.
 import { TERR, RES, FACT, mood } from '../engine/data';
-import { S, colWorkers, passengers, type Unit, type Colony, type Village, type Tile } from '../engine/state';
+import type { ShipKind } from '../engine/data';
+import { S, colWorkers, passengers, shipKind, type Unit, type Colony, type Village, type Tile } from '../engine/state';
 import { hash2 } from '../engine/noise';
 import { cam } from './camera';
 import { rises, RISE_MS, ease, clamp01, dust, sites, faceOf, isMoving } from './anim';
@@ -156,10 +157,29 @@ export function drawRuin(x: number, y: number, s: number) {
   ctx.fillRect(x - s * .3, y + s * .15, s * .6, s * .07); ctx.strokeRect(x - s * .3, y + s * .15, s * .6, s * .07);
 }
 
+/** Contrassegni della nave: il tipo (mercantile, vascello) e i turni di riparazione. */
+function shipBadges(u: Unit, kind: ShipKind, x: number, y: number, s: number) {
+  const bx = x + s * .42, by = y + s * .32, r = s * .14;
+  if (kind !== 'veliero') {
+    ctx.fillStyle = kind === 'vascello' ? '#7a1f1a' : '#a8762a'; ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = Math.max(1, s * .025);
+    ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = Math.max(1, s * .03); ctx.lineCap = 'round';
+    if (kind === 'vascello') { // due spade incrociate
+      ctx.beginPath(); ctx.moveTo(bx - r * .5, by - r * .5); ctx.lineTo(bx + r * .5, by + r * .5); ctx.moveTo(bx + r * .5, by - r * .5); ctx.lineTo(bx - r * .5, by + r * .5); ctx.stroke();
+    } else ctx.strokeRect(bx - r * .45, by - r * .4, r * .9, r * .8); // una cassa
+  }
+  if (u.dmg) {
+    const dx = x - s * .42;
+    ctx.fillStyle = '#c4523b'; ctx.beginPath(); ctx.arc(dx, by, r * 1.05, 0, 7); ctx.fill();
+    label(String(u.dmg), dx, by, Math.max(9, s * .22));
+  }
+}
 export function drawUnit(u: Unit, x: number, y: number, s: number, count: number, selected: boolean, t: number) {
   const dim = u.mp <= 0 && u.own === 'p' && !selected;
   if (u.type === 'nave') {
-    if (!artShip(u, x, y, s, dim)) drawShip(x, y + s * .05, s * 1.05, { id: u.id, flag: FACT[u.own].col, face: faceOf(u.id), moving: isMoving(u.id), t, dim });
+    const kind = shipKind(u);
+    if (!artShip(u, x, y, s, dim)) drawShip(x, y + s * .05, s * 1.05 * (kind === 'mercantile' ? .82 : kind === 'vascello' ? 1.1 : 1), { id: u.id, flag: FACT[u.own].col, face: faceOf(u.id), moving: isMoving(u.id), t, dim, kind });
+    if (s > 14) shipBadges(u, kind, x, y, s);
     const n = passengers(u).length;
     if (n && s > 14) { ctx.fillStyle = '#1f7368'; ctx.beginPath(); ctx.arc(x - s * .5, y - s * .55, s * .17, 0, 7); ctx.fill(); label(String(n), x - s * .5, y - s * .55, Math.max(9, s * .24)); }
   } else {
