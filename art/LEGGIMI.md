@@ -8,7 +8,7 @@ In breve:
 - PNG con sfondo trasparente, nomi in minuscolo senza spazi.
 - `personaggi/`: tela 256 × 256, piedi in (128, 236), rivolti a destra.
   `colono`, `agricoltore`, `pescatore`, `boscaiolo`, `minatore`, `raccoglitore`, `falegname`,
-  `fabbro`, `tessitore`, `oratore`, `milizia`, `guerriero`, `maestro_ascia`, `mastro_fabbro`.
+  `fabbro`, `tessitore`, `oratore`, `milizia`, `guerriero`, `maestro_ascia`, `mastro_fabbro`, `pilota`, `capitano`.
 - `navi/`: tela 512 × 384, linea di galleggiamento in (256, 300): `veliero`, `mercantile`, `vascello`.
   Finché mancano, mercantile e vascello usano il veliero in scala, con un contrassegno.
 - `edifici/`: anche `porto` e `cantiere_navale`, che prendono il posto del molo nella scena della colonia.

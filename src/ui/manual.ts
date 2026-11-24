@@ -96,7 +96,8 @@ function mestieri() {
   ${group('Il colono', ['colono'])}
   ${group('Campi, boschi e mare', ['agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore'])}
   ${group('Botteghe e Consiglio', ['falegname', 'fabbro', 'tessitore', 'oratore'])}
-  ${group('Formati al Collegio e all’Accademia', ['veterano', 'esploratore', 'agronomo', 'maestro_ascia', 'mastro_fabbro', 'missionario'])}`;
+  ${group('Formati al Collegio e all’Accademia', ['veterano', 'esploratore', 'agronomo', 'maestro_ascia', 'mastro_fabbro', 'missionario'])}
+  ${group('La carriera di mare', ['pescatore', 'pilota', 'capitano'])}`;
 }
 
 function edifici() {
@@ -143,8 +144,8 @@ function terre() {
 function scuola() {
   const lv: [BuildingKey, string, string][] = [
     ['scuola', 'Scuola', `Un colono senza mestiere studia ${STUDY_TURNS[1]} turni e diventa esperto in un mestiere di base: agricoltore, pescatore, boscaiolo, minatore, raccoglitore, falegname, fabbro o tessitore.`],
-    ['collegio', 'Collegio', `Un esperto studia ${STUDY_TURNS[2]} turni: diventa veterano o esploratore; un agricoltore può diventare agronomo, un falegname maestro d’ascia, un fabbro mastro fabbro.`],
-    ['accademia', 'Accademia', `Un esperto studia ${STUDY_TURNS[3]} turni e diventa oratore (raddoppia l’autonomia del Consiglio) o missionario.`],
+    ['collegio', 'Collegio', `Un esperto studia ${STUDY_TURNS[2]} turni: diventa veterano o esploratore; un agricoltore può diventare agronomo, un falegname maestro d’ascia, un fabbro mastro fabbro, un pescatore pilota.`],
+    ['accademia', 'Accademia', `Un esperto studia ${STUDY_TURNS[3]} turni e diventa oratore (raddoppia l’autonomia del Consiglio) o missionario; un pilota diventa capitano.`],
   ];
   return `<p class="mlead">Le colonie formano da sole gli esperti che servono. Si costruisce la Scuola, poi la si amplia in Collegio e Accademia.</p>
   ${grid(lv.map(([k, t, b]) => card(buildingArt(k), t, `<span>${b}</span><small>Costo: ${costOf(BLD[k].cost)}</small>`)), 'three')}
@@ -166,6 +167,13 @@ function navi() {
     card(buildingArt('cantiere_navale'), 'Cantiere navale', `<span>Si imposta una nave sullo scalo: avanza solo con un maestro d’ascia al lavoro in colonia. Costo ${costOf(BLD.cantiere_navale.cost)}.</span>`),
   ], 'three')}
   ${note('Porto e cantiere richiedono in colonia un maestro d’ascia e un mastro fabbro. Cantiere e vascello costano più di 100 assi: serve il Magazzino.')}
+  <h3>Pilota e capitano</h3>
+  ${grid([
+    card(fig('pescatore'), 'Pescatore', '<span>Il primo gradino: pesca il doppio, con il molo.</span>'),
+    card(fig('pilota'), 'Pilota', `<span>Al Collegio, dal pescatore (${STUDY_TURNS[2]} turni). A bordo dà alla nave +2 movimento e più vista; in colonia pesca come un pescatore esperto.</span>`),
+    card(fig('capitano'), 'Capitano', `<span>All’Accademia, dal pilota (${STUDY_TURNS[3]} turni). Come il pilota, e in più +1 in attacco e in difesa; sconfitta, la sua nave non affonda ma si ritira a riparare.</span>`),
+  ], 'figs')}
+  ${note('Pilota e capitano occupano una stiva, come un passeggero, e possono salire anche sul vascello.')}
   <h3>Battaglie in mare</h3>
   <p>Con il vascello si tocca una nave nemica, o una colonia nemica sulla costa, per attaccarla. Una nave sconfitta perde il carico e ripara per ${REPAIR_TURNS} turni nel porto più vicino; senza porti affonda (il veliero ripara all’Emporio). Il bombardamento abbatte la palizzata, poi edifici o merci, ma una colonia si conquista solo con le milizie, che dal vascello possono attaccare direttamente la costa.</p>`;
 }

@@ -12,7 +12,7 @@ import { join, parse } from 'node:path';
 const IN = process.argv[2] || 'art/originali';
 const OUT = process.argv[3] || 'art';
 
-const PEOPLE = ['maestro_ascia', 'mastro_fabbro', 'agronomo', 'veterano', 'missionario', 'esploratore', 'cavaliere', 'cavaliere_armato', 'colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
+const PEOPLE = ['maestro_ascia', 'mastro_fabbro', 'pilota', 'capitano', 'agronomo', 'veterano', 'missionario', 'esploratore', 'cavaliere', 'cavaliere_armato', 'colono', 'agricoltore', 'pescatore', 'boscaiolo', 'minatore', 'raccoglitore', 'falegname', 'fabbro', 'tessitore', 'oratore', 'milizia', 'guerriero'];
 const BUILDINGS = ['falegnameria', 'fucina', 'tessitoria', 'consiglio', 'palizzata_edificio', 'magazzino', 'molo', 'porto', 'cantiere_navale', 'scuderia', 'officine', 'scuola', 'collegio', 'accademia'];
 const PLACES = ['palizzata', 'colonia_1', 'colonia_2', 'colonia_3', 'colonia_4', 'palizzata_retro', 'palizzata_fronte', 'cantiere_1', 'cantiere_2', 'cantiere_3', 'villaggio_1', 'villaggio_2', 'villaggio_3', 'emporio'];
 

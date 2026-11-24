@@ -1,8 +1,8 @@
 // Difesa, attacchi, conquiste, diplomazia.
 import { BLD, GOODS, GN, FACT, TERR, REPAIR_TURNS, isRival } from './data';
 import type { Owner, Rival, Company, BuildingKey } from './data';
-import { idx, dist, type Pt } from './hex';
-import { S, T, U, colonyAt, villageAt, mapUnitsAt, colWorkers, passengers, killUnit, log, unitName, vis, shipDef, shipKind, type Unit, type Colony, type Village } from './state';
+import { idx, dist, nbrs, type Pt } from './hex';
+import { S, T, U, colonyAt, villageAt, mapUnitsAt, colWorkers, passengers, killUnit, log, unitName, vis, shipDef, shipKind, captainOf, type Unit, type Colony, type Village } from './state';
 import { bestJob, hasDock } from './colony';
 import { emit } from './events';
 
@@ -10,9 +10,9 @@ export type Foreign = { k: 'col'; col: Colony } | { k: 'vil'; v: Village } | { k
 
 export const isArmedU = (u: Unit) => u.type === 'guerriero' || (u.type === 'colono' && !!u.armed);
 /** Forza in difesa (per le navi: la robustezza dello scafo). */
-export const unitStr = (u: Unit) => u.type === 'nave' ? (u.dmg ? .5 : shipDef(u).def) : isArmedU(u) ? 2 + (u.mounted ? 1 : 0) + (u.skill === 'veterano' ? 1 : 0) : 1;
+export const unitStr = (u: Unit) => u.type === 'nave' ? (u.dmg ? .5 : shipDef(u).def + (captainOf(u) ? 1 : 0)) : isArmedU(u) ? 2 + (u.mounted ? 1 : 0) + (u.skill === 'veterano' ? 1 : 0) : 1;
 /** Forza in attacco: per le navi conta l'armamento. */
-export const attackStr = (u: Unit) => u.type === 'nave' ? shipDef(u).atk : unitStr(u);
+export const attackStr = (u: Unit) => u.type === 'nave' ? (shipDef(u).atk ? shipDef(u).atk + (captainOf(u) ? 1 : 0) : 0) : unitStr(u);
 /** Una nave da guerra in grado di combattere. */
 export const isWarship = (u: Unit) => u.type === 'nave' && shipDef(u).atk > 0 && !u.dmg;
 /** Bersaglio di una nave da guerra: navi di un'altra compagnia, o una colonia sulla costa. */
@@ -117,7 +117,8 @@ function navalAttack(att: Unit, f: Foreign, roll: number): boolean {
 /** Una nave sconfitta perde il carico e va a ripararsi nel porto più vicino; senza porto affonda (il veliero torna all'Emporio). */
 export function shipBeaten(s: Unit): string {
   s.cargo = {}; s.path = null; s.mp = 0;
-  const port = relocateShip(s);
+  // con un capitano a bordo la nave non affonda mai: si ritira, al peggio fino all'Emporio
+  const port = relocateShip(s, !!captainOf(s));
   if (!port) {
     for (const p of passengers(s)) killUnit(p);
     killUnit(s);
@@ -127,11 +128,17 @@ export function shipBeaten(s: Unit): string {
   return 'la nave, danneggiata, perde il carico e ripara ' + (port === 'emporio' ? 'all’Emporio' : 'a ' + port) + ' per ' + REPAIR_TURNS + ' turni.';
 }
 /** Porta la nave nel porto più vicino della sua compagnia; restituisce dove, o null se non ce n'è. */
-function relocateShip(s: Unit): string | null {
-  const ports = S.colonies.filter(o => o.own === s.own && hasDock(o)).sort((a, b) => dist(a.c, a.r, s.c, s.r) - dist(b.c, b.r, s.c, s.r));
+function relocateShip(s: Unit, captain = false): string | null {
+  const near = (l: Colony[]) => l.sort((a, b) => dist(a.c, a.r, s.c, s.r) - dist(b.c, b.r, s.c, s.r))[0];
+  const port = near(S.colonies.filter(o => o.own === s.own && hasDock(o)));
+  // senza porti, un capitano riporta la nave in una colonia sulla costa, o all'Emporio se non è chiuso per lei
+  const coast = captain ? near(S.colonies.filter(o => o.own === s.own && nbrs(o.c, o.r).some(([a, b]) => TERR[T(a, b).t].water))) : undefined;
+  const emporioOpen = !(s.own === 'p' && S.indep);
   let where: string | null = null, c = 0, r = 0;
-  if (ports.length) { c = ports[0].c; r = ports[0].r; where = ports[0].name; }
-  else if (shipDef(s).emporio) { [c, r] = S.emporio; where = 'emporio'; }
+  if (port) { c = port.c; r = port.r; where = port.name; }
+  else if (shipDef(s).emporio && emporioOpen) { [c, r] = S.emporio; where = 'emporio'; }
+  else if (coast) { c = coast.c; r = coast.r; where = coast.name; }
+  else if (captain && emporioOpen) { [c, r] = S.emporio; where = 'emporio'; }
   if (!where) return null;
   s.c = c; s.r = r;
   for (const p of passengers(s)) { p.c = c; p.r = r; }

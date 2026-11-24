@@ -46,7 +46,7 @@ function bImg(key: string) {
 }
 function schoolDesc(col: Colony) {
   const l = schoolLevel(col);
-  return l >= 3 ? 'Mestieri di base, veterani, esploratori, oratori e missionari' : l === 2 ? 'Mestieri di base, veterani, esploratori, agronomi e mastri' : 'Insegna i mestieri di base ai coloni che non ne hanno uno';
+  return l >= 3 ? 'Tutti i corsi: anche oratori, missionari e capitani' : l === 2 ? 'Mestieri di base, veterani, esploratori, agronomi, mastri e piloti' : 'Insegna i mestieri di base ai coloni che non ne hanno uno';
 }
 function chip(u: Unit) {
   const pk = ui.picked === u.id;

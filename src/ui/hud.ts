@@ -3,7 +3,7 @@ import { GOAL, GROW, GOODS, GN, GC, SKILL, BLD, TERR, RES, RIVALS, FACT, mood, i
 import type { Good } from '../engine/data';
 import { idx } from '../engine/hex';
 import {
-  S, T, U, C, vis, maxMP, cmp, markup, colonyAt, villageAt, isEmporio, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, boardBlock, unitName, colWorkers, effTax,
+  S, T, U, C, vis, maxMP, cmp, markup, navigatorOf, colonyAt, villageAt, isEmporio, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, boardBlock, unitName, colWorkers, effTax,
   type Tile,
 } from '../engine/state';
 import { calcColony, canFound, goodsOfTile, tileYield, tname } from '../engine/colony';
@@ -32,6 +32,8 @@ export function skillDesc(k: string) {
   if (k === 'missionario') return 'Entrando in un villaggio vi fonda una missione: rapporti distesi e doni periodici';
   if (k === 'maestro_ascia') return 'Costruttore di navi: rende più di un falegname in falegnameria; con un mastro fabbro permette porto e cantiere navale, dove dirige il varo delle navi';
   if (k === 'mastro_fabbro') return 'Rende più di un fabbro in fucina; con un maestro d’ascia permette di ampliare il molo in porto e poi in cantiere navale';
+  if (k === 'pilota') return 'Pesca come un pescatore esperto; a bordo di una nave le dà +2 movimento e una casella di vista in più';
+  if (k === 'capitano') return 'A bordo di una nave: +2 movimento, vista più ampia, +1 in attacco e in difesa; sconfitta, la sua nave non affonda ma si ritira a riparare';
   if (k === 'esploratore') return 'Una casella in più a turno, vista più ampia; doni migliori dai villaggi e più fortuna nelle rovine';
   if (sk.g) return 'Produce il doppio di ' + GN[sk.g].toLowerCase() + (sk.water ? ' in mare' : sk.land ? ' a terra' : '');
   return 'Lavora il doppio in ' + BLD[sk.b!].n.toLowerCase();
@@ -98,6 +100,8 @@ function unitPanel(su: NonNullable<ReturnType<typeof selUnit>>) {
     const D = shipDef(su);
     h += `<h2>${esc(unitName(su))}</h2><div class="sub">${col ? 'In porto a ' + esc(col.name) : isEmporio(su.c, su.r) ? 'All’Emporio della Compagnia' : tname(T(su.c, su.r))} · movimento <span class="num">${su.mp}/${maxMP(su)}</span></div>`;
     if (su.ship) h += `<div class="hint">${esc(D.d)}.${D.atk ? ` Attacco ${D.atk}, difesa ${D.def}.` : ''}</div>`;
+    const nav = navigatorOf(su);
+    if (nav) h += `<div class="hint">${esc(unitName(nav))} a bordo: +2 movimento e vista più ampia${nav.skill === 'capitano' ? ', +1 in attacco e in difesa; sconfitta, la nave non affonda' : ''}.</div>`;
     if (su.dmg) return h + `<div class="hint warn">Danneggiata in battaglia: resta in riparazione ancora ${su.dmg} ${su.dmg === 1 ? 'turno' : 'turni'}.</div><div class="row"><button class="btn primary" data-act="end">Fine turno</button></div>`;
     if (isWarship(su)) h += `<div class="hint">Tocca una nave nemica o una colonia nemica sulla costa per attaccarla. Una colonia bombardata perde edifici o merci, ma si conquista solo con le milizie sbarcate.</div>`;
     h += '<div class="row">';

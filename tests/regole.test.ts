@@ -303,3 +303,71 @@ describe('salvataggi delle versioni precedenti', () => {
     void isEmporio; void H;
   });
 });
+
+import { coursesFor } from '../src/engine/school';
+import { maxMP, boardBlock, updateVis, vis } from '../src/engine/state';
+import { attackStr, unitStr, shipBeaten } from '../src/engine/combat';
+import { HIRE_KEYS, NAV_MP } from '../src/engine/data';
+import { idx } from '../src/engine/hex';
+describe('la carriera di mare: pilota e capitano', () => {
+  it('pescatore → pilota al Collegio → capitano all’Accademia; non si assoldano', () => {
+    newGame(5);
+    const [c, r] = coastalSite();
+    const col = makeColony('p', c, r); joinColony(addUnit('colono', c, r), col);
+    col.b.scuola = 1; col.b.collegio = 1;
+    expect(coursesFor(col, addUnit('colono', c, r, 'pescatore')).map(x => x.to)).toContain('pilota');
+    expect(coursesFor(col, addUnit('colono', c, r, 'agricoltore')).map(x => x.to)).not.toContain('pilota');
+    expect(coursesFor(col, addUnit('colono', c, r, 'pilota')).map(x => x.to)).not.toContain('capitano');
+    col.b.accademia = 1;
+    expect(coursesFor(col, addUnit('colono', c, r, 'pilota')).map(x => x.to)).toEqual(['capitano']);
+    expect(HIRE_KEYS).not.toContain('pilota');
+    expect(HIRE_KEYS).not.toContain('capitano');
+  });
+  it('a bordo, il pilota dà più movimento e più vista; sale anche sul vascello', () => {
+    newGame(5);
+    for (const t of S.map) t.seen = 0;
+    const s = S.units.find(u => u.type === 'nave' && u.own === 'p')!;
+    for (const p of passengers(s)) p.aboard = 0, p.c = 0, p.r = 0;
+    const base = maxMP(s);
+    const far = (k: number) => { const t = S.map.findIndex((_, i) => dist(i % W, (i / W) | 0, s.c, s.r) === k); return t; };
+    updateVis();
+    expect(vis[far(3)]).toBe(0);
+    const p = addUnit('colono', s.c, s.r, 'pilota'); p.aboard = s.id;
+    expect(maxMP(s)).toBe(base + NAV_MP);
+    updateVis();
+    expect(vis[far(3)]).toBe(1);
+    const v = addUnit('nave', s.c, s.r, null, 'p', 'vascello');
+    expect(boardBlock(addUnit('colono', s.c, s.r, 'agricoltore'), v)).toMatch(/milizie/);
+    expect(boardBlock(addUnit('colono', s.c, s.r, 'capitano'), v)).toBeNull();
+    void idx;
+  });
+  it('il capitano rafforza la nave e, sconfitto, la riporta in salvo anche senza porti', () => {
+    newGame(5);
+    for (const t of S.map) t.seen = 1;
+    const [c, r, w] = coastalSite();
+    const col = makeColony('p', c, r); joinColony(addUnit('colono', c, r), col);
+    const v = addUnit('nave', w[0], w[1], null, 'p', 'vascello');
+    const a0 = attackStr(v), d0 = unitStr(v);
+    const cap = addUnit('colono', w[0], w[1], 'capitano'); cap.aboard = v.id;
+    expect(attackStr(v)).toBe(a0 + 1);
+    expect(unitStr(v)).toBe(d0 + 1);
+    // nessun porto: senza capitano affonderebbe, con il capitano torna alla colonia sulla costa
+    shipBeaten(v);
+    expect(S.units.includes(v)).toBe(true);
+    expect(S.units.includes(cap)).toBe(true);
+    expect([v.c, v.r]).toEqual([col.c, col.r]);
+    expect(v.dmg).toBeGreaterThan(0);
+  });
+  it('in colonia il pilota pesca come un pescatore esperto', () => {
+    newGame(5);
+    for (const t of S.map) t.seen = 1;
+    const [c, r, w] = coastalSite();
+    const col = makeColony('p', c, r); col.b.molo = 1;
+    T(w[0], w[1]).owner = col.id;
+    const fisher = addUnit('colono', c, r, 'pescatore'), pilot = addUnit('colono', c, r, 'pilota'), plain = addUnit('colono', c, r);
+    const out = (u: typeof fisher) => workerTileOut(u, col, w[0], w[1], 'cibo');
+    expect(out(pilot)).toBe(out(fisher));
+    expect(out(pilot)).toBe(out(plain) * 2);
+  });
+});
+import { workerTileOut } from '../src/engine/colony';

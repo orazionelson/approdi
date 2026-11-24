@@ -111,7 +111,7 @@ function townHTML(col: Colony) {
 
 function plotPopover(col: Colony, k: BuildingKey) {
   const B = BLD[k], built = !!col.b[k];
-  let h = `<div class="pop" role="dialog" aria-label="${esc(plotName(col, k))}"><div class="pop-head">${plotImg(col, k) ? `<img src="${plotImg(col, k)}" alt="">` : ''}<div><b>${esc(plotName(col, k))}</b><small>${esc(k === 'scuola' && built ? 'Corsi: ' + (schoolLevel(col) >= 3 ? 'tutti' : schoolLevel(col) === 2 ? 'mestieri, veterani, esploratori, agronomi, mastri' : 'mestieri di base') : k === 'molo' && built ? BLD[dockLevel(col)].d : B.d)}</small></div><button class="btn small" data-act="plot" data-b="">Chiudi</button></div>`;
+  let h = `<div class="pop" role="dialog" aria-label="${esc(plotName(col, k))}"><div class="pop-head">${plotImg(col, k) ? `<img src="${plotImg(col, k)}" alt="">` : ''}<div><b>${esc(plotName(col, k))}</b><small>${esc(k === 'scuola' && built ? 'Corsi: ' + (schoolLevel(col) >= 3 ? 'tutti' : schoolLevel(col) === 2 ? 'mestieri, veterani, esploratori, agronomi, mastri, piloti' : 'mestieri di base') : k === 'molo' && built ? BLD[dockLevel(col)].d : B.d)}</small></div><button class="btn small" data-act="plot" data-b="">Chiudi</button></div>`;
   if (!built) {
     const req = B.requires && !col.b[B.requires];
     const ok = !buildBlock(col, k);

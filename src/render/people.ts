@@ -42,6 +42,8 @@ const SKILL_LOOK: Record<SkillKey, Omit<Look, 'trousers'>> = {
   missionario: { tunic: '#4a3a2c', hat: 'top', hatCol: '#2a2119', tool: 'scroll', belt: '#c9b27a' },
   maestro_ascia: { tunic: '#6e4a2a', hat: 'feather', hatCol: '#3b2a1e', tool: 'axe', apron: '#e0caa0', belt: '#3b2a1a' },
   mastro_fabbro: { tunic: '#2f3438', hat: 'band', hatCol: '#a8762a', tool: 'hammer', apron: '#3e2a18', belt: '#c9a84a' },
+  pilota: { tunic: '#2f6f8f', hat: 'beanie', hatCol: '#1d2f3a', tool: 'scroll', belt: '#3b2a1a' },
+  capitano: { tunic: '#1c3550', hat: 'tricorn', hatCol: '#151515', tool: 'scroll', belt: '#c9a84a' },
 };
 
 export interface PersonOpts {

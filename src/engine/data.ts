@@ -51,12 +51,12 @@ export const BLD: Record<BuildingKey, BuildingDef> = {
   scuderia: { n: 'Scuderia', cost: { assi: 40 }, d: 'Con almeno 2 cavalli in stalla, i cavalli si moltiplicano usando il cibo in avanzo' },
   officine: { n: 'Officine', cost: { assi: 80, attrezzi: 40 }, d: '+50% su falegnameria, fucina e tessitoria' },
   scuola: { n: 'Scuola', work: true, cost: { assi: 60 }, d: 'Un colono senza mestiere studia 4 turni e diventa esperto in un mestiere di base' },
-  collegio: { n: 'Collegio', cost: { assi: 100, attrezzi: 40 }, requires: 'scuola', d: 'Un esperto studia 6 turni e diventa veterano o esploratore; un falegname diventa maestro d’ascia, un fabbro mastro fabbro' },
-  accademia: { n: 'Accademia', cost: { assi: 150, attrezzi: 60, tessuti: 40 }, requires: 'collegio', d: 'Un esperto studia 8 turni e diventa oratore o missionario' },
+  collegio: { n: 'Collegio', cost: { assi: 100, attrezzi: 40 }, requires: 'scuola', d: 'Un esperto studia 6 turni e diventa veterano o esploratore; un falegname diventa maestro d’ascia, un fabbro mastro fabbro, un pescatore pilota' },
+  accademia: { n: 'Accademia', cost: { assi: 150, attrezzi: 60, tessuti: 40 }, requires: 'collegio', d: 'Un esperto studia 8 turni e diventa oratore o missionario; un pilota diventa capitano' },
 };
 export const BUILDING_KEYS = Object.keys(BLD) as BuildingKey[];
 
-export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore' | 'esploratore' | 'veterano' | 'missionario' | 'agronomo' | 'maestro_ascia' | 'mastro_fabbro';
+export type SkillKey = 'agricoltore' | 'pescatore' | 'boscaiolo' | 'minatore' | 'raccoglitore' | 'falegname' | 'fabbro' | 'tessitore' | 'oratore' | 'esploratore' | 'veterano' | 'missionario' | 'agronomo' | 'maestro_ascia' | 'mastro_fabbro' | 'pilota' | 'capitano';
 export interface SkillDef { n: string; g?: Good; b?: BuildingKey; land?: boolean; water?: boolean; col: string }
 export const SKILL: Record<SkillKey, SkillDef> = {
   agricoltore: { n: 'Agricoltore', g: 'cibo', land: true, col: '#d9a92c' },
@@ -74,14 +74,23 @@ export const SKILL: Record<SkillKey, SkillDef> = {
   agronomo: { n: 'Agronomo', g: 'cibo', land: true, col: '#7a8a2c' },
   maestro_ascia: { n: 'Maestro d’ascia', b: 'falegnameria', col: '#9a5f2c' },
   mastro_fabbro: { n: 'Mastro fabbro', b: 'fucina', col: '#24303a' },
+  // carriera di mare: il pilota pesca come un pescatore esperto; il capitano comanda una nave
+  pilota: { n: 'Pilota', g: 'cibo', water: true, col: '#2f6f8f' },
+  capitano: { n: 'Capitano', col: '#1c3550' },
 };
-/** I mastri si formano solo al Collegio: non si assoldano all'Emporio e non si incontrano tra i naufraghi. */
+/** I mastri si formano solo al Collegio: non si assoldano all'Emporio e non si incontrano tra i naufraghi.
+ * L'elenco serve anche al porto e al cantiere, che vogliono entrambi i mastri. */
 export const MASTERS: SkillKey[] = ['maestro_ascia', 'mastro_fabbro'];
 /** Cavalli che servono per montare in sella, e che tornano nella stalla quando si smonta. */
 export const HORSES_PER_RIDER = 25;
 export const SKILL_KEYS = Object.keys(SKILL) as SkillKey[];
 /** Mestieri che si possono assoldare all'Emporio o trovare per caso. */
-export const HIRE_KEYS = SKILL_KEYS.filter(k => !MASTERS.includes(k));
+/** Mestieri che si ottengono solo studiando: i mastri e la carriera di mare. */
+export const STUDY_ONLY: SkillKey[] = [...MASTERS, 'pilota', 'capitano'];
+export const HIRE_KEYS = SKILL_KEYS.filter(k => !STUDY_ONLY.includes(k));
+/** A bordo, pilota e capitano guidano la nave: più movimento e vista. */
+export const NAVIGATORS: SkillKey[] = ['pilota', 'capitano'];
+export const NAV_MP = 2;
 
 /**
  * Navi. holds = stive; goods = trasporta merci; emporio = può andare all'Emporio della Compagnia;

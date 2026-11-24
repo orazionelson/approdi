@@ -1,5 +1,5 @@
 // Tipi dello stato di gioco e funzioni di accesso di base.
-import { W, H, BASEP, FACT, SKILL, SHIPS, MASTERS } from './data';
+import { W, H, BASEP, FACT, SKILL, SHIPS, STUDY_ONLY, NAVIGATORS, NAV_MP } from './data';
 import type { Good, GoodMap, TerrainKey, ResKey, SkillKey, BuildingKey, Owner, Rival, Company, ShipKind } from './data';
 import { idx, inb, dist, type Pt } from './hex';
 import { emit } from './events';
@@ -71,7 +71,10 @@ export const C = (id: number) => S.colonies.find(c => c.id === id);
 export const shipKind = (u: Unit): ShipKind => u.ship ?? 'veliero';
 export const shipDef = (u: Unit) => SHIPS[shipKind(u)];
 export const holdsOf = (u: Unit) => shipDef(u).holds;
-export const maxMP = (u: Unit) => u.type === 'nave' ? (u.dmg ? 0 : shipDef(u).mp) : 3 + (u.mounted ? 1 : 0) + (u.skill === 'esploratore' ? 1 : 0);
+/** Il pilota o il capitano a bordo di questa nave, se c'è. */
+export const navigatorOf = (s: Unit) => S.units.find(p => p.aboard === s.id && !!p.skill && NAVIGATORS.includes(p.skill));
+export const captainOf = (s: Unit) => S.units.find(p => p.aboard === s.id && p.skill === 'capitano');
+export const maxMP = (u: Unit) => u.type === 'nave' ? (u.dmg ? 0 : shipDef(u).mp + (navigatorOf(u) ? NAV_MP : 0)) : 3 + (u.mounted ? 1 : 0) + (u.skill === 'esploratore' ? 1 : 0);
 export const colonyAt = (c: number, r: number) => S.colonies.find(o => o.c === c && o.r === r);
 export const villageAt = (c: number, r: number) => S.villages.find(v => v.c === c && v.r === r);
 export const isEmporio = (c: number, r: number) => S.emporio[0] === c && S.emporio[1] === r;
@@ -86,7 +89,7 @@ export function unitName(u: Unit) {
   if (u.type === 'guerriero') return 'Guerrieri delle Maree';
   if (u.own === 'c' && u.type === 'colono') return u.mounted ? 'Dragoni della Compagnia' : 'Fanteria della Compagnia';
   const sk = u.skill ? SKILL[u.skill].n : '';
-  let n = u.armed ? 'Milizia' + (sk ? ' (' + sk.toLowerCase() + ')' : '') : (sk ? (MASTERS.includes(u.skill!) ? sk : sk + ' esperto') : 'Colono');
+  let n = u.armed ? 'Milizia' + (sk ? ' (' + sk.toLowerCase() + ')' : '') : (sk ? (STUDY_ONLY.includes(u.skill!) ? sk : sk + ' esperto') : 'Colono');
   if (u.mounted) n += ' a cavallo';
   return u.own && u.own !== 'p' ? n + ' di ' + FACT[u.own].n : n;
 }
@@ -94,7 +97,7 @@ export function unitName(u: Unit) {
 export function boardBlock(u: Unit, s: Unit): string | null {
   if (s.dmg) return 'La nave è in riparazione.';
   if (holdsUsed(s) >= holdsOf(s) && u.aboard !== s.id) return 'La nave è piena.';
-  if (shipKind(s) === 'vascello' && !u.armed) return 'Il vascello imbarca solo milizie.';
+  if (shipKind(s) === 'vascello' && !u.armed && !(u.skill && NAVIGATORS.includes(u.skill))) return 'Il vascello imbarca solo milizie, un pilota o un capitano.';
   return null;
 }
 export function holdsUsed(s: Unit) {
@@ -163,7 +166,7 @@ export function updateVis() {
       if (inb(a, b) && dist(c, r, a, b) <= rad) { vis[idx(a, b)] = 1; S.map[idx(a, b)].seen = 1; }
     }
   };
-  for (const u of S.units) { if (u.inColony || u.aboard || u.mission || u.own !== 'p') continue; mark(u.c, u.r, u.type === 'nave' || u.mounted || u.skill === 'esploratore' ? 2 : 1); }
+  for (const u of S.units) { if (u.inColony || u.aboard || u.mission || u.own !== 'p') continue; mark(u.c, u.r, u.type === 'nave' ? (navigatorOf(u) ? 3 : 2) : u.mounted || u.skill === 'esploratore' ? 2 : 1); }
   for (const o of S.colonies) if (o.own === 'p') mark(o.c, o.r, 2);
   mark(S.emporio[0], S.emporio[1], 1);
 }
