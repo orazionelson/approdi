@@ -3,7 +3,7 @@ import { GOAL, GROW, GOODS, GN, GC, SKILL, BLD, TERR, RES, RIVALS, FACT, mood } 
 import type { Good } from '../engine/data';
 import { idx } from '../engine/hex';
 import {
-  S, T, U, C, vis, maxMP, colonyAt, villageAt, isEmporio, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, boardBlock, unitName, colWorkers, effTax,
+  S, T, U, C, vis, maxMP, cmp, markup, colonyAt, villageAt, isEmporio, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, boardBlock, unitName, colWorkers, effTax,
   type Tile,
 } from '../engine/state';
 import { calcColony, canFound, goodsOfTile, tileYield, tname } from '../engine/colony';
@@ -12,6 +12,7 @@ import { movable } from '../engine/game';
 import { HORSES_PER_RIDER } from '../engine/data';
 import { dist } from '../engine/hex';
 import { canTeach, TEACH_TURNS, canDrain, DRAIN_TURNS } from '../engine/missions';
+import { TEN_INSPECT } from '../engine/company';
 import { flags } from '../render/camera';
 import { ui, selUnit } from './state';
 import { renderModal } from './modals';
@@ -51,6 +52,7 @@ export function renderTop() {
   <div class="stat"><small>Oro</small><b style="color:var(--brass)">${S.gold}</b></div>
   <div class="stat"><small>Autonomia</small><b>${S.auto} / ${GOAL}</b><div class="prog"><i style="width:${pct}%"></i></div></div>
   <div class="stat hide-s"><small>Decima</small><b>${effTax()}%</b></div>
+  <div class="stat hide-s" title="Ricarico della Compagnia sugli acquisti all’Emporio"><small>Ricarico</small><b class="${cmp().ten >= TEN_INSPECT ? 'neg' : ''}">${markup()}%</b></div>
   <div class="stat hide-s"><small>Rivale in testa</small><b>${lead} / ${GOAL}</b></div>`;
 }
 

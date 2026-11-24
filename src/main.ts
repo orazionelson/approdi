@@ -97,6 +97,7 @@ on(e => {
       break;
     }
     case 'blocked': if (selUnit()?.id === e.id) toast('Percorso bloccato.'); break;
+    case 'taxOffer': if (!S.over) { play('open'); setTimeout(() => { if (!S.over && ui.modal !== 'win' && ui.modal !== 'lose') openModal('tax'); }, 300); } break;
     case 'treasureMap': play('treasure'); toast('Mappa del tesoro: il punto è segnato sulla carta (tocca il messaggio nel registro).'); break;
     case 'gameOver': play(e.result === 'win' ? 'win' : 'lose'); openModal(e.result === 'win' ? 'win' : 'lose', e.by ?? ''); break;
   }

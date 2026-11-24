@@ -13,6 +13,7 @@ import { inb } from '../engine/hex';
 import { setCourse } from '../engine/school';
 import { animateScene } from './scene';
 import { startDrain } from '../engine/missions';
+import { acceptTax, protestTax, payTribute } from '../engine/company';
 import { play, audio, setMusic, setSfx, unlockAudio } from '../audio/sound';
 import { settings, setSeaAnim } from '../render/terrain';
 import { ui, selUnit, portShip } from './state';
@@ -180,6 +181,9 @@ export function initActions() {
       case 'recruit': { const s = U(ui.modalArg as number); if (s) { const err = recruit(s, (el.dataset.s || null) as SkillKey | null); if (err) toast(err); else play('recruit'); refresh(); } break; }
       case 'war': declareWar(el.dataset.f as Rival); refresh(); break;
       case 'peace': { const err = makePeace(el.dataset.f as Rival); if (err) toast(err); refresh(); break; }
+      case 'taxok': acceptTax(); play('coin'); if (ui.modal === 'tax') closeModal(); refresh(); renderLog(); break;
+      case 'taxno': { const err = protestTax(); if (err) toast(err); else { play('war', .4); if (ui.modal === 'tax') closeModal(); } refresh(); renderLog(); break; }
+      case 'tribute': { const err = payTribute(); if (err) toast(err); else play('coin'); refresh(); renderLog(); break; }
       case 'gift': { const err = giftVillage(el.dataset.v!); if (err) toast(err); refresh(); break; }
       case 'doattack': {
         const p = ui.pending, u = p ? U(p.uid) : undefined, f = p && u ? navalTarget(u, p.c, p.r) ?? foreignAt(p.c, p.r, 'p') : null;

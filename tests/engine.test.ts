@@ -460,3 +460,62 @@ describe('flotta delle compagnie rivali', () => {
     expect([mine.c, mine.r]).toEqual(S.emporio);
   });
 });
+
+import { companyTurn, acceptTax, protestTax, payTribute, tributeCost, TEN_RECRUIT } from '../src/engine/company';
+import { buy, recruit } from '../src/engine/market';
+import { markup, buyP, cmp, effTax } from '../src/engine/state';
+describe('la Compagnia delle Rotte', () => {
+  it('il ricarico cresce col tempo e con gli acquisti; i rivali pagano solo quello del tempo', () => {
+    newGame(5);
+    const m0 = markup();
+    S.turn = 100;
+    expect(markup()).toBe(m0 + 35);
+    expect(markup('r1')).toBe(m0 + 35);
+    const ship = S.units.find(u => u.type === 'nave' && u.own === 'p')!;
+    for (const p of passengers(ship)) p.aboard = 0;
+    S.gold = 5000;
+    const p0 = buyP('attrezzi');
+    expect(buy(ship, 'attrezzi', 200)).toBeNull();
+    expect(markup()).toBeGreaterThan(m0 + 35);
+    expect(markup('r1')).toBe(m0 + 35);
+    expect(buyP('attrezzi')).toBeGreaterThan(p0);
+    // la dipendenza cala se non si compra
+    const d = cmp().dep;
+    for (let i = 0; i < 10; i++) companyTurn();
+    expect(cmp().dep).toBeLessThan(d);
+  });
+  it('la proposta della decima si accetta o si respinge con una rimostranza', () => {
+    newGame(5);
+    S.turn = 12; companyTurn();
+    expect(cmp().offer!.tax).toBe(8);
+    expect(protestTax()).toMatch(/Consiglio/);
+    const [c, r] = coastalSite();
+    const col = makeColony('p', c, r); joinColony(addUnit('colono', c, r), col); col.b.consiglio = 1;
+    expect(protestTax()).toBeNull();
+    expect(effTax()).toBe(5);
+    expect(cmp().ten).toBeGreaterThan(10);
+    S.turn = 24; companyTurn();
+    acceptTax();
+    expect(effTax()).toBe(8);
+    // senza risposta, al turno dopo vale come accettata
+    S.turn = 36; companyTurn(); S.turn = 37; companyTurn();
+    expect(effTax()).toBe(11);
+    expect(cmp().offer).toBeFalsy();
+  });
+  it('con la tensione alta arrivano le ritorsioni; il tributo la abbassa', () => {
+    newGame(5);
+    cmp().ten = 90; S.gold = 2000; S.turn = 5;
+    const rnd = Math.random; Math.random = () => 0;
+    try { companyTurn(); companyTurn(); } finally { Math.random = rnd; }
+    expect(cmp().seize).toBe(1);
+    expect(cmp().noRecruit).toBeGreaterThan(S.turn);
+    const ship = S.units.find(u => u.type === 'nave' && u.own === 'p')!;
+    for (const p of passengers(ship)) p.aboard = 0;
+    expect(recruit(ship, null)).toMatch(/sospeso/);
+    const t = cmp().ten, g = S.gold;
+    expect(payTribute()).toBeNull();
+    expect(cmp().ten).toBe(t - 20);
+    expect(S.gold).toBe(g - tributeCost());
+    expect(TEN_RECRUIT).toBeLessThan(90);
+  });
+});

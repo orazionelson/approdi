@@ -3,7 +3,7 @@ import type { Pt } from '../engine/hex';
 import { S, U, type Unit, type Colony } from '../engine/state';
 
 export type Selection = { kind: 'unit'; id: number } | { kind: 'colony'; id: number } | { kind: 'tile'; c: number; r: number } | null;
-export type ModalKind = 'colony' | 'market' | 'help' | 'intro' | 'new' | 'win' | 'lose' | 'diplo' | 'attack' | null;
+export type ModalKind = 'colony' | 'market' | 'help' | 'intro' | 'new' | 'win' | 'lose' | 'diplo' | 'attack' | 'tax' | null;
 
 export const ui = {
   sel: null as Selection,

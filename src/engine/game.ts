@@ -12,6 +12,7 @@ import { finishMissions, drainTurn } from './missions';
 import { studyTurn } from './school';
 import { recoverMarket } from './market';
 import { emit } from './events';
+import { companyTurn } from './company';
 
 export const SAVE_VERSION = 3;
 
@@ -24,7 +25,7 @@ export function newGame(seed?: number, diff = 1) {
   setState({
     v: SAVE_VERSION, seed, turn: 1, gold: D.myGold, auto: 0, taxBase: 5, map: g.map, villages: g.villages, emporio: g.emporio,
     colonies: [], units: [], market, nextId: 1, log: [], nameIdx: 0, recruits: 0, won: 0, over: 0,
-    fac: { r1: { gold: D.gold, auto: 0, rel: 60, war: 0 }, r2: { gold: D.gold, auto: 0, rel: 60, war: 0 } }, diff,
+    fac: { r1: { gold: D.gold, auto: 0, rel: 60, war: 0 }, r2: { gold: D.gold, auto: 0, rel: 60, war: 0 } }, diff, cmp: { dep: 0, ten: 0 },
   });
   const [sc, sr] = g.start;
   const ship = addUnit('nave', sc, sr);
@@ -79,7 +80,7 @@ export function endTurn() {
   S.turn++;
   finishMissions();
   drainTurn();
-  if (S.turn % 12 === 0 && S.taxBase < 35) { S.taxBase += 3; log('La Compagnia alza la decima sulle vendite: ora ' + Math.max(0, S.taxBase - 5 * Math.floor(S.auto / 100)) + '%.'); }
+  companyTurn();
   for (const u of S.units) if (u.own !== 'p') u.mp = maxMP(u);
   rivalsTurn();
   nativesTurn();

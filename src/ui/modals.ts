@@ -1,7 +1,8 @@
 // Finestre: colonia, Emporio, diplomazia, attacco, aiuto, fine partita.
 import { DIFF, GOAL, GROW, GOODS, GN, TERR, BLD, SKILL, HIRE_KEYS, BASEP, FACT, RIVALS, BUILDING_KEYS, mood } from '../engine/data';
 import { inb, ndir } from '../engine/hex';
-import { S, T, U, C, villageAt, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, boardBlock, roomFor, unitName, colWorkers, effTax, sellP, buyP, colonistPrice, expertPrice, type Unit, type Colony } from '../engine/state';
+import { S, T, U, C, villageAt, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, boardBlock, roomFor, unitName, colWorkers, effTax, sellP, buyP, colonistPrice, expertPrice, cmp, markup, markupParts, type Unit, type Colony } from '../engine/state';
+import { tenLabel, tributeCost, canProtest, protestCost, recruitBanned, TEN_INSPECT, TEN_RECRUIT, TEN_SEIZE, TAX_MAX } from '../engine/company';
 import { calcColony, centerOut, capOf, workerTileOut, goodsOfTile, bldWorkers, buildBlock, tname } from '../engine/colony';
 import { foreignAt, navalTarget, ownerOf, odds, attackStr, defenseOf, isArmedU, relLabel, PEACE_COST } from '../engine/combat';
 import { ui, portShip, portShips } from './state';
@@ -25,6 +26,7 @@ export function renderModal() {
     case 'help': case 'intro': h = helpHTML(ui.modal === 'intro'); break;
     case 'diplo': h = diploHTML(); break;
     case 'attack': h = attackHTML(); break;
+    case 'tax': h = taxHTML(); break;
     case 'new': h = `<div class="dlg narrow"><h1>Nuova partita</h1><p>La partita in corso verrà sostituita. Scegliete la difficoltà:</p><div class="buildlist">${DIFF.map((d, i) => `<div class="buildrow"><div><b>${d.n}</b><small>${d.d}</small></div><button class="btn small ${i === 1 ? 'primary' : ''}" data-act="donew" data-d="${i}">Inizia</button></div>`).join('')}</div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" data-act="close">Annulla</button></div></div>`; break;
     case 'win': h = `<div class="dlg narrow"><h1>Carta d’Autonomia</h1><p>Al turno ${S.turn} le vostre colonie hanno raccolto ${S.auto} punti di autonomia. La Compagnia delle Rotte riconosce il vostro governo: le terre sono vostre.</p><p class="meta">Coloni: ${S.units.filter(u => u.type === 'colono' && u.own === 'p').length} · Colonie: ${S.colonies.filter(o => o.own === 'p').length} · Oro: ${S.gold}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Continua a giocare</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break;
     case 'lose': { const by = ui.modalArg as keyof typeof FACT | ''; h = `<div class="dlg narrow"><h1>${by ? 'Carta a ' + FACT[by].n : 'Fine della spedizione'}</h1><p>${by ? FACT[by].n + ' ha raccolto ' + GOAL + ' punti di autonomia prima di voi e ottiene la Carta. La partita è persa.' : 'Non vi restano né coloni né colonie. La partita è persa.'}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Guarda la mappa</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break; }
@@ -117,18 +119,21 @@ function colonyHTML(col: Colony) {
 }
 function marketHTML(ship: Unit) {
   const tax = effTax(), full = holdsUsed(ship) >= holdsOf(ship);
-  let h = `<div class="dlg"><header><h1>Emporio della Compagnia</h1><span class="meta">Oro ${S.gold} · decima sulle vendite ${tax}% · stive ${holdsUsed(ship)}/${holdsOf(ship)}</span><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
-  <p class="meta">Prezzi per 100 unità. Ogni vendita abbassa il prezzo di quella merce; i prezzi risalgono piano a ogni turno.</p>
+  const c = cmp(), ban = recruitBanned();
+  let h = `<div class="dlg"><header><h1>Emporio della Compagnia</h1><span class="meta">Oro ${S.gold} · decima sulle vendite ${tax}% · ricarico sugli acquisti ${markup()}% · stive ${holdsUsed(ship)}/${holdsOf(ship)}</span><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
+  <p class="meta">Prezzi per 100 unità. Ogni vendita abbassa il prezzo di quella merce; i prezzi risalgono piano a ogni turno. Il ricarico della Compagnia sugli acquisti cresce col tempo e con quanto comprate: ciò che producete da voi non lo paga.</p>
+  ${c.seize ? '<p class="warn">Sequestro in corso: alla prossima vendita la Compagnia trattiene metà del ricavato.</p>' : ''}
   <div class="cols"><div style="min-width:0"><div class="tablewrap"><table class="store"><thead><tr><th>Merce</th><th>In nave</th><th>Vendi a</th><th>Compra a</th><th></th></tr></thead><tbody>`;
   for (const g of GOODS) {
     const a = ship.cargo?.[g] || 0, trend = S.market[g] < BASEP[g] * .92 ? ' ↓' : S.market[g] > BASEP[g] * 1.08 ? ' ↑' : '';
     h += `<tr><td>${sw(g)}${GN[g]}</td><td>${a}</td><td>${sellP(g)}${trend}</td><td>${buyP(g)}</td><td><button class="btn small" data-act="sell" data-g="${g}" ${a ? '' : 'disabled'}>Vendi</button> <button class="btn small" data-act="buy" data-g="${g}" ${S.gold >= buyP(g) / 10 && roomFor(ship, g) > 0 ? '' : 'disabled'}>Compra 100</button></td></tr>`;
   }
   h += `</tbody></table></div></div><div style="min-width:0"><div class="label">Recluta coloni</div><div class="buildlist">`;
-  h += `<div class="buildrow"><div><b>Colono</b><small>Lavora qualsiasi terreno o edificio</small></div><button class="btn small primary" data-act="recruit" data-s="" ${S.gold >= colonistPrice() && !full ? '' : 'disabled'}>${colonistPrice()} oro</button></div>`;
+  if (ban) h += `<p class="warn">La Compagnia ha sospeso le reclute fino al turno ${c.noRecruit}.</p>`;
+  h += `<div class="buildrow"><div><b>Colono</b><small>Lavora qualsiasi terreno o edificio</small></div><button class="btn small primary" data-act="recruit" data-s="" ${S.gold >= colonistPrice() && !full && !ban ? '' : 'disabled'}>${colonistPrice()} oro</button></div>`;
   for (const k of HIRE_KEYS) {
     const sk = SKILL[k];
-    h += `<div class="buildrow"><div><b>${sk.n} esperto</b><small>${skillDesc(k)}</small></div><button class="btn small" data-act="recruit" data-s="${k}" ${S.gold >= expertPrice() && !full ? '' : 'disabled'}>${expertPrice()} oro</button></div>`;
+    h += `<div class="buildrow"><div><b>${sk.n} esperto</b><small>${skillDesc(k)}</small></div><button class="btn small" data-act="recruit" data-s="${k}" ${S.gold >= expertPrice() && !full && !ban ? '' : 'disabled'}>${expertPrice()} oro</button></div>`;
   }
   h += `</div>${full ? '<p class="neg">Stive piene: libera spazio per imbarcare altri coloni.</p>' : ''}<p class="meta">Ogni recluta alza il prezzo delle successive di 40 oro.</p></div></div></div>`;
   return h;
@@ -142,6 +147,7 @@ function helpHTML(intro: boolean) {
   <p><b>Colonie.</b> Un colono a terra apre un cantiere, ad almeno 3 caselle da un’altra colonia: lavora per un turno e al turno dopo la colonia è pronta. Ogni colono mangia 2 cibo e lavora un terreno vicino o un edificio. Per pescare nei tratti di mare serve un molo. Con ${GROW} cibo in scorta nasce un nuovo colono. Gli esperti producono il doppio nel loro mestiere.</p>
   <p><b>Merci.</b> Legname, minerale e fibra diventano assi, attrezzi e tessuti nelle botteghe. Le assi servono a costruire; tessuti e attrezzi rendono di più all’Emporio. Il magazzino tiene 100 unità per merce: l’eccesso si perde.</p>
   <p><b>Esplorare.</b> I villaggi del Popolo delle Maree insegnano mestieri e fanno doni. Le rovine possono nascondere oro, naufraghi o mappe.</p>
+  <p><b>La Compagnia.</b> Ogni 12 turni la Compagnia propone di alzare la decima: potete accettare o presentare una rimostranza dal Consiglio, che la blocca ma fa salire la tensione. Con la tensione alta arrivano ispezioni con multe, la sospensione delle reclute e sequestri sulle vendite; un tributo la abbassa. Gli acquisti all’Emporio costano sempre di più: il ricarico cresce col tempo e con quanto comprate, quindi conviene produrre assi, attrezzi e cavalli nelle colonie.</p>
   <p><b>Rivali.</b> Casa Velmar e la Lega di Ostro colonizzano le stesse terre e puntano alla stessa Carta: se ci arrivano prima, perdete. Fondare colonie vicino alle loro peggiora i rapporti, fino alla guerra. Dal pannello Diplomazia potete dichiarare guerra o comprare la pace.</p>
   <p><b>Nativi.</b> Ogni colonia vicina a un villaggio ne aumenta la tensione. Oltre la soglia «Irritati» i guerrieri razziano merci o incendiano edifici. I doni (100 oro, dal pannello Diplomazia) calmano gli animi.</p>
   <p><b>Esploratori e cavalli.</b> L’esploratore si muove di una casella in più e vede più lontano; nelle rovine trova sempre qualcosa e i villaggi gli affidano doni migliori, a volte la mappa di un tesoro. I cavalli si comprano all’Emporio e, in una colonia con la Scuderia, si moltiplicano usando il cibo in avanzo. Con 25 cavalli qualunque colono monta in sella: una casella in più, vista più ampia, e una milizia a cavallo combatte con forza 3.</p>
@@ -172,9 +178,33 @@ function attackHTML() {
   <div class="goalbar" style="height:10px"><i style="width:${pct}%"></i></div><p>Probabilità di vittoria: <b>${pct}%</b>. ${naval ? 'Se perde, il vascello è danneggiato e torna in porto a ripararsi (senza porto affonda).' : 'Se perde, la milizia perde le armi.'}</p>${warn}
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Annulla</button><button class="btn primary" data-act="doattack">Attacca</button></div></div>`;
 }
+/** La Compagnia delle Rotte: decima, ricarico, tensione, ritorsioni. */
+function companyHTML() {
+  const c = cmp(), m = markupParts(), t = Math.round(c.ten);
+  const cls = t >= TEN_RECRUIT ? 'neg' : t >= TEN_INSPECT ? 'warn' : 'pos';
+  let h = `<div class="label">La Compagnia delle Rotte</div><div class="buildlist"><div class="buildrow"><div style="flex:1">
+    <small>Decima sulle vendite <b>${effTax()}%</b> · ricarico sugli acquisti <b>${markup()}%</b> (base ${m.base}, col tempo +${m.time}${m.dep ? `, dipendenza +${m.dep}` : ''}${m.ten ? `, tensione +${m.ten}` : ''})</small>
+    <small>Rapporti <span class="${cls}">${tenLabel(t)}</span> · tensione ${t} / 100</small>
+    <div class="goalbar"><i style="width:${t}%;background:${t >= TEN_RECRUIT ? 'var(--danger)' : t >= TEN_INSPECT ? 'var(--warn)' : 'var(--accent)'}"></i></div>
+    ${recruitBanned() ? `<small class="neg">Reclute sospese fino al turno ${c.noRecruit}.</small>` : ''}${c.seize ? '<small class="neg">Sequestro ordinato sulla prossima vendita.</small>' : ''}</div>
+    <button class="btn small" data-act="tribute" ${c.ten > 0 && S.gold >= tributeCost() ? '' : 'disabled'} title="Abbassa la tensione di 20">Tributo (${tributeCost()} oro)</button></div>`;
+  if (c.offer) h += `<div class="buildrow"><div style="flex:1"><b>Proposta in attesa</b><small>Decima al ${Math.max(0, c.offer.tax - 5 * Math.floor(S.auto / 100))}%: senza risposta, a fine turno vale come accettata.</small></div><button class="btn small" data-act="taxok">Accetta</button><button class="btn small" data-act="taxno" ${canProtest() ? '' : 'disabled'}>Rimostranza</button></div>`;
+  h += `</div><p class="meta">Oltre tensione ${TEN_INSPECT} arrivano ispezioni con multe, oltre ${TEN_RECRUIT} la Compagnia sospende le reclute, oltre ${TEN_SEIZE} sequestra metà di una vendita. La tensione cala da sola, piano, e con i tributi; accettare un aumento la abbassa di 5.</p>`;
+  return h;
+}
+function taxHTML() {
+  const c = cmp();
+  if (!c.offer) return `<div class="dlg narrow"><h1>La Compagnia delle Rotte</h1><p>Nessuna proposta in attesa.</p><div style="display:flex;justify-content:flex-end"><button class="btn" data-act="close">Chiudi</button></div></div>`;
+  const now = effTax(), next = Math.max(0, c.offer.tax - 5 * Math.floor(S.auto / 100)), t = Math.round(c.ten);
+  return `<div class="dlg narrow"><h1>La Compagnia alza la decima</h1>
+  <p>La Compagnia delle Rotte comunica che la decima sulle vendite salirà dal <b>${now}%</b> al <b>${next}%</b>${c.offer.tax >= TAX_MAX ? ', il massimo previsto dallo statuto' : ''}.</p>
+  <p><b>Accettare</b> distende i rapporti (tensione −5). <b>Presentare una rimostranza</b> dal Consiglio lascia la decima com’è, ma la tensione sale di ${protestCost()}${canProtest() ? '' : ' (serve una Sala del Consiglio)'}; ogni oratore al lavoro nel Consiglio la rende più persuasiva.</p>
+  <p class="meta">Rapporti ${tenLabel(t)} · tensione ${t} / 100. Oltre ${TEN_INSPECT} arrivano ispezioni, oltre ${TEN_RECRUIT} reclute sospese, oltre ${TEN_SEIZE} sequestri.</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="taxno" ${canProtest() ? '' : 'disabled'}>Rimostranza</button><button class="btn primary" data-act="taxok">Accetta</button></div></div>`;
+}
 function diploHTML() {
   let h = `<div class="dlg"><header><h1>Diplomazia</h1><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
-  <div class="cols"><div style="min-width:0"><div class="label">Corsa alla Carta d’Autonomia</div><div class="buildlist">`;
+  <div class="cols"><div style="min-width:0">${companyHTML()}<div class="label">Corsa alla Carta d’Autonomia</div><div class="buildlist">`;
   h += `<div class="buildrow"><div style="flex:1"><b style="color:var(--accent)">${FACT.p.n}</b><small>${S.colonies.filter(o => o.own === 'p').length} colonie · autonomia ${S.auto} / ${GOAL}</small><div class="goalbar"><i style="width:${Math.min(100, S.auto / GOAL * 100)}%"></i></div></div></div>`;
   for (const f of RIVALS) {
     const F = S.fac[f], cols = S.colonies.filter(o => o.own === f), known = S.colonies.some(o => o.orig === f && T(o.c, o.r).seen);

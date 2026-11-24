@@ -40,6 +40,12 @@ export interface Colony {
 }
 export interface Village { c: number; r: number; name: string; visited: number; skill: SkillKey; ten: Record<Company, number>; raider: number; taught?: number; mission?: number; missionBy?: Company }
 export interface Faction { gold: number; auto: number; rel: number; war: number }
+/**
+ * Rapporti con la Compagnia delle Rotte. dep = dipendenza dagli acquisti (punti di ricarico in più);
+ * ten = tensione 0–100; offer = aumento della decima in attesa di risposta;
+ * noRecruit = turno fino al quale le reclute sono sospese; seize = la prossima vendita verrà in parte sequestrata.
+ */
+export interface CompanyRel { dep: number; ten: number; offer?: { tax: number; turn: number } | null; noRecruit?: number; seize?: number }
 export interface LogEntry { t: number; m: string; c?: number; r?: number }
 export interface GameState {
   v: number; seed: number; turn: number; gold: number; auto: number; taxBase: number;
@@ -48,6 +54,8 @@ export interface GameState {
   won: number; over: number; fac: Record<Rival, Faction>;
   /** difficoltà: 0 facile, 1 normale, 2 difficile */
   diff?: number;
+  /** rapporti con la Compagnia (assenti nei salvataggi più vecchi) */
+  cmp?: CompanyRel;
 }
 
 export let S: GameState = null as unknown as GameState;
@@ -98,7 +106,18 @@ export function roomFor(s: Unit, g: Good) {
 }
 export const effTax = () => Math.max(0, S.taxBase - 5 * Math.floor(S.auto / 100));
 export const sellP = (g: Good) => Math.max(5, Math.round(S.market[g]));
-export const buyP = (g: Good) => Math.round(S.market[g] * 1.3) + 10;
+/** Rapporti con la Compagnia, creati al primo uso nei salvataggi vecchi. */
+export const cmp = (): CompanyRel => S.cmp ?? (S.cmp = { dep: 0, ten: 0 });
+/** Parti del ricarico della Compagnia sugli acquisti, in punti percentuali. */
+export function markupParts(who: Owner = 'p') {
+  const time = Math.min(70, Math.floor(S.turn / 10) * 3.5);
+  if (who !== 'p') return { base: 30, time, dep: 0, ten: 0 };
+  const c = cmp();
+  return { base: 30, time, dep: Math.round(c.dep), ten: Math.round(c.ten / 4) };
+}
+/** Ricarico sugli acquisti: cresce col passare dei turni, con la dipendenza dagli acquisti e con la tensione. */
+export const markup = (who: Owner = 'p') => { const m = markupParts(who); return m.base + m.time + m.dep + m.ten; };
+export const buyP = (g: Good, who: Owner = 'p') => Math.round(S.market[g] * (1 + markup(who) / 100)) + 10;
 export const colonistPrice = () => 300 + 40 * S.recruits;
 export const expertPrice = () => 600 + 40 * S.recruits;
 export const basePrice = (g: Good) => BASEP[g];

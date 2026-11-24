@@ -13,6 +13,7 @@ export type GameEvent =
   | { type: 'launched'; id: number; colonyId: number }
   | { type: 'blocked'; id: number }
   | { type: 'treasureMap'; c: number; r: number }
+  | { type: 'taxOffer'; tax: number }
   | { type: 'gameOver'; result: 'win' | 'lose'; by?: Owner | '' };
 
 type Listener = (e: GameEvent) => void;

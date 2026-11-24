@@ -2,12 +2,13 @@
 import { W, H, DIFF, TERR, BLD, BASEP, FACT, RIVALS, HIRE_KEYS, SKILL, HORSES_PER_RIDER } from './data';
 import type { BuildingKey, Good, Owner, Company, SkillKey } from './data';
 import { nbrs, dist, type Pt } from './hex';
-import { S, T, C, colonyAt, villageAt, mapUnitsAt, colWorkers, addUnit, killUnit, log, maxMP, sellP, buyP, passengers, roomFor, isEmporio, holdsUsed, holdsOf, expertPrice, shipDef, shipKind, type Colony, type Unit, type Faction, type Job } from './state';
+import { S, T, C, colonyAt, villageAt, mapUnitsAt, colWorkers, addUnit, killUnit, log, maxMP, sellP, buyP, passengers, roomFor, isEmporio, holdsUsed, holdsOf, expertPrice, shipDef, shipKind, cmp, type Colony, type Unit, type Faction, type Job } from './state';
 import { mountUnit, bldWorkers, makeColony, joinColony, bestJob, canFound, startFounding, centerOut, workerTileOut, goodsOfTile, tileYield, canAfford, calcColony, capOf, buildBlock, hasDock, orderShip } from './colony';
 import { findPath, advance } from './movement';
 import { aiSell, aiBuy, aiRecruit, aiRecruitPrice } from './market';
 import { coursesFor, setCourse, schoolLevel } from './school';
 import { foreignAt, navalTarget, odds, resolveAttack } from './combat';
+import { acceptTax, protestTax, canProtest, payTribute, tributeCost } from './company';
 
 export function seedRivals() {
   const [ex, ey] = S.emporio, placed: Pt[] = [];
@@ -289,6 +290,10 @@ export function rivalsTurn() {
 }
 /** Solo per il banco di prova: la compagnia del giocatore guidata con le stesse regole dell'IA. */
 export function botTurn() {
+  // il giocatore automatico protesta contro gli aumenti finché la tensione è bassa, poi accetta
+  const c = cmp();
+  if (c.offer) { if (c.ten < 25 && canProtest()) protestTax(); else acceptTax(); }
+  if (c.ten >= 50 && S.gold >= tributeCost() + 300) payTribute();
   const F: Faction = { get gold() { return S.gold; }, set gold(v: number) { S.gold = v; }, auto: 0, rel: 100, war: 0 };
   runCompany('p', F, true);
 }
