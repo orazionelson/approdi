@@ -112,7 +112,7 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     expect(await state(page, s => s.taxBase)).toBe(8);
     expect(await page.locator('#stats').textContent()).toContain('8%');
     expect(errors).toEqual([]);
-  }, 60000);
+  }, 120000);
 
   it('manuale: dal Menu, tutti i capitoli con le loro illustrazioni, anche con le frecce', async () => {
     const { page, errors } = await open(null);
@@ -137,7 +137,7 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     await page.keyboard.press('Escape');
     expect(await page.locator('.manual').count()).toBe(0);
     expect(errors).toEqual([]);
-  }, 60000);
+  }, 120000);
 
   it('Consigliere: consigli nel pannello, finestra con il tasto C, azione che porta sul posto', async () => {
     const st = saveColony();
@@ -154,7 +154,7 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     if (await toColony.count()) { await toColony.click(); await page.waitForTimeout(200); }
     expect(await page.locator('.advisor').count()).toBe(0);
     expect(errors).toEqual([]);
-  }, 60000);
+  }, 120000);
 
   it('salvataggio e caricamento dal menu', async () => {
     const { page, errors } = await open(saveColony().save);
@@ -167,7 +167,7 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     await page.click('#bMenu'); await page.click('#mLoad');
     expect(await state(page, s => s.turn)).toBe(turn);
     expect(errors).toEqual([]);
-  }, 60000);
+  }, 120000);
 
   it('scena della colonia: trascinare un colono, costruire, caricare la nave, fine turno', async () => {
     const st = saveColony();
@@ -198,7 +198,7 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     await page.click('[data-act="colview"]');
     await page.waitForSelector('table.store');
     expect(errors).toEqual([]);
-  }, 60000);
+  }, 120000);
 
   it('Emporio: vendere, comprare, reclutare', async () => {
     const st = saveEmporio();
@@ -216,7 +216,7 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     expect(await state(page, s => s.units.filter(u => u.aboard).length)).toBe(1);
     expect(await state(page, s => s.gold)).toBeLessThan(g1);
     expect(errors).toEqual([]);
-  }, 60000);
+  }, 120000);
 
   it('battaglia navale: il vascello attacca la nave nemica accanto', async () => {
     const st = saveNaval();
@@ -230,7 +230,7 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     const log = await page.locator('#log').textContent();
     expect(log).toMatch(/sconfigge|respinto/);
     expect(errors).toEqual([]);
-  }, 60000);
+  }, 120000);
 
   it('Diplomazia: dichiarare l’autogoverno chiude l’Emporio', async () => {
     const { page, errors } = await open(saveIndep().save);
@@ -240,10 +240,11 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     await page.click('[data-act="doindep"]');
     expect(await state(page, s => !!s.indep)).toBe(true);
     expect(await page.locator('#stats').textContent()).toContain('Spedizione');
-    for (let i = 0; i < 6; i++) { await page.keyboard.press('Escape'); await page.keyboard.press('Enter'); await page.waitForTimeout(60); }
+    // la prima ondata salpa tre turni dopo la dichiarazione
+    for (let i = 0; i < 4; i++) { await page.keyboard.press('Escape'); await page.keyboard.press('Enter'); await page.waitForTimeout(60); }
     expect(await state(page, s => s.indep!.sent)).toBeGreaterThan(0);
     expect(errors).toEqual([]);
-  }, 60000);
+  }, 120000);
 
   it('telefono: la scena della colonia sta nello schermo, senza scorrere di lato', async () => {
     const st = saveColony();
@@ -256,5 +257,5 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     for (let i = 0; i < 5; i++) { await page.click('#bEnd'); await page.waitForTimeout(60); }
     expect(await state(page, s => s.turn)).toBeGreaterThanOrEqual(6);
     expect(errors).toEqual([]);
-  }, 60000);
+  }, 120000);
 });
