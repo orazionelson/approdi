@@ -16,6 +16,7 @@ import { TEN_INSPECT } from '../engine/company';
 import { flags } from '../render/camera';
 import { ui, selUnit } from './state';
 import { renderModal } from './modals';
+import { tipsBox, advise, urgentCount } from './advisor';
 import { play } from '../audio/sound';
 
 export const $ = (id: string) => document.getElementById(id)!;
@@ -46,7 +47,14 @@ export function toast(m: string) {
   const t = $('toast'); t.textContent = m; t.hidden = false; play('error');
   clearTimeout(toastT); toastT = window.setTimeout(() => t.hidden = true, 2400);
 }
-export function refresh() { renderTop(); renderPanel(); if (ui.modal) renderModal(); flags.dirty = true; }
+export function refresh() { renderTop(); renderPanel(); renderAdvisorBadge(); if (ui.modal) renderModal(); flags.dirty = true; }
+/** Il numero dei consigli urgenti sul pulsante del Consigliere. */
+function renderAdvisorBadge() {
+  const b = document.getElementById('bAdv'); if (!b || !S) return;
+  const n = urgentCount(advise());
+  b.innerHTML = 'Consigliere' + (n ? ` <span class="badge">${n}</span>` : '');
+  b.title = n ? n + (n === 1 ? ' consiglio urgente' : ' consigli urgenti') : 'Il Consigliere: le mosse utili adesso (tasto C)';
+}
 
 export function renderTop() {
   const pct = Math.min(100, S.auto / GOAL * 100), lead = Math.floor(Math.max(...RIVALS.map(f => S.fac[f].auto)));
@@ -125,13 +133,14 @@ export function renderPanel() {
   if (ui.sel && ui.sel.kind === 'colony') { const o = C(ui.sel.id); if (!o || o.own !== 'p') ui.sel = o ? { kind: 'tile', c: o.c, r: o.r } : null; }
   const su = selUnit();
   if (su && su.inColony) { ui.sel = { kind: 'colony', id: su.inColony }; return renderPanel(); }
-  if (su) h = unitPanel(su);
+  if (su) h = unitPanel(su) + tipsBox(t => t.unit === su.id, 2);
   else if (ui.sel && ui.sel.kind === 'colony') {
     const col = C(ui.sel.id)!, r = calcColony(col), outside = mapUnitsAt(col.c, col.r);
     const df = defenseOf({ k: 'col', col }), nm = outside.filter(u => u.own === 'p' && u.armed).length;
     h += `<h2>${esc(col.name)}</h2><div class="sub">${r.pop} coloni · fondata al turno ${col.founded}</div>`;
     h += `<div class="sub">Difesa ${df.str} · ${nm ? nm + (nm > 1 ? ' milizie' : ' milizia') : 'nessuna milizia'}${col.b.palizzata ? ' · palizzata' : ''}</div>`;
     h += `<div class="row"><button class="btn primary" data-act="opencol" data-id="${col.id}">Gestisci colonia</button></div>`;
+    h += tipsBox(t => t.colony === col.id, 2);
     h += '<div class="kv">';
     for (const g of GOODS) { if (!col.store[g] && !r.net[g]) continue; const n = r.net[g]; h += `<span>${sw(g)}${GN[g]}</span><span>${col.store[g]} <span class="${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n}</span></span>`; }
     h += `<span>Autonomia</span><span class="${r.auto ? 'pos' : ''}">+${r.auto}</span></div>`;
@@ -172,7 +181,7 @@ export function renderPanel() {
     const n = movable().length;
     h += `<h2>Rotta libera</h2><div class="sub">${n ? n + ' unità possono ancora muovere.' : 'Tutte le unità hanno mosso.'}</div>`;
     h += `<div class="row">${n ? '<button class="btn" data-act="next">Prossima unità <kbd>N</kbd></button>' : ''}<button class="btn primary" data-act="end">Fine turno</button></div>`;
-    h += `<div class="hint">Tocca un’unità per selezionarla, poi una casella per mandarla lì. Trascina per spostare la carta, pizzica o usa la rotella per lo zoom.</div>`;
+    h += tipsBox() || `<div class="hint">Tocca un’unità per selezionarla, poi una casella per mandarla lì. Trascina per spostare la carta, pizzica o usa la rotella per lo zoom.</div>`;
   }
   p.innerHTML = h;
 }

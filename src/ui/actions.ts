@@ -15,6 +15,7 @@ import { animateScene } from './scene';
 import { startDrain } from '../engine/missions';
 import { acceptTax, protestTax, payTribute, declareIndependence } from '../engine/company';
 import { CHAPTERS } from './manual';
+import { advise } from './advisor';
 import { play, audio, setMusic, setSfx, unlockAudio } from '../audio/sound';
 import { settings, setSeaAnim } from '../render/terrain';
 import { ui, selUnit, portShip } from './state';
@@ -194,6 +195,18 @@ export function initActions() {
         document.querySelector<HTMLElement>('.manual .mnav .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         break;
       }
+      case 'advisor': openModal('advisor'); break;
+      case 'tip': {
+        const t = advise()[+el.dataset.i!]; if (!t?.act) break;
+        const a = t.act;
+        if (ui.modal) closeModal();
+        if (a.k === 'colony') { const o = C(a.id); if (o) { centerOn(o.c, o.r); ui.sel = { kind: 'colony', id: o.id }; play('open'); openModal('colony', o.id); } }
+        else if (a.k === 'unit') { const u = U(a.id); if (u) { ui.sel = { kind: 'unit', id: u.id }; u.sentry = 0; centerOn(u.c, u.r); } }
+        else if (a.k === 'tile') { ui.sel = { kind: 'tile', c: a.c, r: a.r }; centerOn(a.c, a.r); }
+        else if (a.k === 'modal') openModal(a.m, a.id ?? null);
+        else selectNext(false);
+        refresh(); break;
+      }
       case 'tribute': { const err = payTribute(); if (err) toast(err); else play('coin'); refresh(); renderLog(); break; }
       case 'gift': { const err = giftVillage(el.dataset.v!); if (err) toast(err); refresh(); break; }
       case 'doattack': {
@@ -221,6 +234,7 @@ export function initActions() {
     if (e.key === 'Enter') { e.preventDefault(); endTurnUI(); }
     else if (e.key === 'n' || e.key === 'N') { selectNext(false); refresh(); }
     else if (e.key === 'd' || e.key === 'D') openModal('diplo');
+    else if (e.key === 'c' || e.key === 'C') openModal('advisor');
     else if ((e.key === 'f' || e.key === 'F') && su) found(su);
     else if ((e.key === 's' || e.key === 'S') && su) { su.sentry = 1; su.path = null; selectNext(false); refresh(); }
     else if (e.key === '+' || e.key === '=') zoomAt(view.w / 2, view.h / 2, cam.z * 1.2);
@@ -230,6 +244,7 @@ export function initActions() {
   $('bEnd').onclick = () => endTurnUI();
   $('bNext').onclick = () => { selectNext(false); refresh(); };
   $('bDip').onclick = () => { closeMenu(); openModal('diplo'); };
+  $('bAdv').onclick = () => { closeMenu(); openModal('advisor'); };
   $('bMenu').onclick = e => { e.stopPropagation(); const m = $('menu'); m.hidden = !m.hidden; $('bMenu').setAttribute('aria-expanded', String(!m.hidden)); };
   $('mHelp').onclick = () => { closeMenu(); openModal('manual'); };
   $('mSave').onclick = () => { closeMenu(); save(false); };

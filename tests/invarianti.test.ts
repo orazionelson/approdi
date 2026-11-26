@@ -24,6 +24,7 @@ import { orderMove } from '../src/engine/movement';
 import { startDrain } from '../src/engine/missions';
 import { botTurn } from '../src/engine/ai';
 import { landBot } from './aiuti';
+import { advise } from '../src/ui/advisor';
 
 /** Generatore pseudo-casuale con seme (mulberry32). */
 function rng(seed: number) {
@@ -199,6 +200,8 @@ function game(seed: number, turns: number, diff: number) {
       play(R, Math.floor(R() * 5));
       endTurn();
       check('fine turno ' + S.turn);
+      // il Consigliere deve saper rispondere in qualunque situazione, con consigli ben formati
+      for (const t of advise()) if (!t.title || !t.why || !Number.isFinite(t.pri)) throw new Error('consiglio malformato: ' + JSON.stringify(t));
     }
     stats.push(`seme ${seed} diff ${diff}: turno ${S.turn}${S.over ? ' (finita: ' + (S.won ? 'vinta' : 'persa') + ')' : ''} · colonie ${S.colonies.filter(o => o.own === 'p').length} · unità ${S.units.filter(u => u.own === 'p').length} · autogoverno ${S.indep ? 'sì' : 'no'}`);
   } catch (e) {

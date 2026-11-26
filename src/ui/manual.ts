@@ -71,7 +71,9 @@ function primi() {
   ];
   return `<p class="mlead">I primi turni decidono il ritmo della partita: una buona baia, cibo in abbondanza e un Consiglio presto.</p>
   <ol class="msteps">${steps.map(([u, t, b], i) => `<li><span class="mstepn">${i + 1}</span>${u ? `<div class="mimg">${img(u, '', t)}</div>` : ''}<div><b>${t}</b><span>${b}</span></div></li>`).join('')}</ol>
-  ${note('Consiglio: fondate sulla costa, vicino a prateria e mare pescoso. Una colonia sulla costa può usare la nave come magazzino viaggiante.')}`;
+  ${note('Consiglio: fondate sulla costa, vicino a prateria e mare pescoso. Una colonia sulla costa può usare la nave come magazzino viaggiante.')}
+  <h3>Il Consigliere</h3>
+  <p>Quando non sapete che fare, chiedete al Consigliere: il pulsante in alto (o il tasto <kbd>C</kbd>) elenca le mosse più utili in quel momento, dalla più importante, ciascuna con il perché e un pulsante che vi porta dove agire. Il numero rosso sul pulsante conta i consigli urgenti, come una carestia vicina o una colonia indifesa. I primi consigli compaiono anche nel pannello a destra, e selezionando un’unità o una colonia si vedono quelli che la riguardano.</p>`;
 }
 
 function colonia() {
@@ -247,7 +249,7 @@ function comandi() {
   return `<p class="mlead">Si gioca con il mouse, con il tocco o con la tastiera.</p>
   ${table(['Tasto', 'Azione'], [
     ['<kbd>Invio</kbd>', 'Fine turno'], ['<kbd>N</kbd>', 'Prossima unità che può muovere'], ['<kbd>F</kbd>', 'Fonda una colonia'],
-    ['<kbd>S</kbd>', 'Riposa: l’unità salta il turno'], ['<kbd>D</kbd>', 'Diplomazia'], ['<kbd>+</kbd> <kbd>−</kbd>', 'Zoom'], ['<kbd>Esc</kbd>', 'Chiudi la finestra o deseleziona'],
+    ['<kbd>S</kbd>', 'Riposa: l’unità salta il turno'], ['<kbd>C</kbd>', 'Il Consigliere: le mosse utili adesso'], ['<kbd>D</kbd>', 'Diplomazia'], ['<kbd>+</kbd> <kbd>−</kbd>', 'Zoom'], ['<kbd>Esc</kbd>', 'Chiudi la finestra o deseleziona'],
   ])}
   <h3>Mappa</h3>
   <p>Tocca un’unità per selezionarla, poi una casella per mandarla lì. Trascina per spostare la carta; pizzica o usa la rotella per lo zoom. I messaggi del registro con una posizione si toccano per andare sul posto.</p>

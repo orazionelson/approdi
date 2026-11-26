@@ -139,6 +139,23 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
+  it('Consigliere: consigli nel pannello, finestra con il tasto C, azione che porta sul posto', async () => {
+    const st = saveColony();
+    const { page, errors } = await open(st.save);
+    await page.keyboard.press('Escape');
+    // nel pannello, a nulla selezionato, i primi consigli
+    await page.locator('#panel .tips .tip').first().waitFor();
+    await page.keyboard.press('c');
+    await page.waitForSelector('.advisor');
+    const n = await page.locator('.advisor .tip').count();
+    expect(n).toBeGreaterThan(0);
+    // un consiglio che apre una colonia porta davvero alla scena della colonia
+    const toColony = page.locator('.advisor .tip', { hasText: /a [A-Z]/ }).locator('[data-act="tip"]').first();
+    if (await toColony.count()) { await toColony.click(); await page.waitForTimeout(200); }
+    expect(await page.locator('.advisor').count()).toBe(0);
+    expect(errors).toEqual([]);
+  }, 60000);
+
   it('salvataggio e caricamento dal menu', async () => {
     const { page, errors } = await open(saveColony().save);
     for (let i = 0; i < 3; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(60); }

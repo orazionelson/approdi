@@ -8,6 +8,7 @@ import { foreignAt, navalTarget, ownerOf, odds, attackStr, defenseOf, isArmedU, 
 import { ui, portShip, portShips } from './state';
 import { sceneHTML, resetLand, yardHTML, dockLevel } from './scene';
 import { manualHTML } from './manual';
+import { advisorHTML } from './advisor';
 import { buildingArt, artUrl } from '../render/art';
 import { coursesFor, schoolLevel, LEVEL_NAME } from '../engine/school';
 import { $, esc, sw, yieldsText, dotColor, skillDesc } from './hud';
@@ -30,6 +31,7 @@ export function renderModal() {
     case 'attack': h = attackHTML(); break;
     case 'tax': h = taxHTML(); break;
     case 'indep': h = indepHTML(); break;
+    case 'advisor': h = advisorHTML(); break;
     case 'new': h = `<div class="dlg narrow"><h1>Nuova partita</h1><p>La partita in corso verrà sostituita. Scegliete la difficoltà:</p><div class="buildlist">${DIFF.map((d, i) => `<div class="buildrow"><div><b>${d.n}</b><small>${d.d}</small></div><button class="btn small ${i === 1 ? 'primary' : ''}" data-act="donew" data-d="${i}">Inizia</button></div>`).join('')}</div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" data-act="close">Annulla</button></div></div>`; break;
     case 'win': h = `<div class="dlg narrow"><h1>${ui.modalArg === 'indep' ? 'Colonie libere' : 'Carta d’Autonomia'}</h1><p>${ui.modalArg === 'indep' ? `Al turno ${S.turn} l’ultima ondata della spedizione è respinta. La Compagnia delle Rotte rinuncia all’arcipelago: le vostre colonie si governano da sole.` : `Al turno ${S.turn} le vostre colonie hanno raccolto ${S.auto} punti di autonomia. La Compagnia delle Rotte riconosce il vostro governo: le terre sono vostre.`}</p><p class="meta">Coloni: ${S.units.filter(u => u.type === 'colono' && u.own === 'p').length} · Colonie: ${S.colonies.filter(o => o.own === 'p').length} · Oro: ${S.gold}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Continua a giocare</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break;
     case 'lose': { const by = ui.modalArg as keyof typeof FACT | ''; h = `<div class="dlg narrow"><h1>${by === 'c' ? 'La Compagnia riprende le colonie' : by ? 'Carta a ' + FACT[by].n : 'Fine della spedizione'}</h1><p>${by === 'c' ? 'La spedizione punitiva ha riconquistato tutte le vostre colonie. La partita è persa.' : by ? FACT[by].n + ' ha raccolto ' + GOAL + ' punti di autonomia prima di voi e ottiene la Carta. La partita è persa.' : 'Non vi restano né coloni né colonie. La partita è persa.'}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Guarda la mappa</button><button class="btn primary" data-act="donew">Nuova partita</button></div></div>`; break; }

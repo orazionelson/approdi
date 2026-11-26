@@ -315,3 +315,20 @@ table.store td:first-child{text-align:left;font-family:var(--f-body);font-size:1
   .mgrid,.mgrid.three,.mgrid.blds{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   .mgrid.figs{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 }
+
+/* ======================= CONSIGLIERE ======================= */
+#bAdv .badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--danger);color:#fff;font-size:12px;font-weight:700;line-height:1}
+.tips{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.tips>.label{margin:2px 0 0}
+.tips>.btn{align-self:flex-start}
+.tip{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:8px 10px}
+.tip.hot{border-left-color:var(--danger)}
+.tip>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tip b{font-size:14px}
+.tip small{color:var(--muted);font-size:13px;line-height:1.35}
+.tip .btn{flex:none}
+.tip.compact small{font-size:12.5px}
+.tiplist{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.dlg.advisor{width:min(760px,100%)}
+.dlg.advisor header{align-items:center}
+.adv-face{width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
