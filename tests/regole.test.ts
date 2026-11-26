@@ -371,3 +371,22 @@ describe('la carriera di mare: pilota e capitano', () => {
   });
 });
 import { workerTileOut } from '../src/engine/colony';
+
+import { rivalsTurn } from '../src/engine/ai';
+describe('piloti e capitani delle compagnie rivali', () => {
+  it('in porto il capitano sale sul vascello e il pilota torna al lavoro in colonia', () => {
+    newGame(5);
+    for (const t of S.map) t.seen = 1;
+    const [c, r] = coastalSite();
+    const col = makeColony('r1', c, r);
+    for (let i = 0; i < 4; i++) joinColony(addUnit('colono', c, r, null, 'r1'), col);
+    const cap = addUnit('colono', c, r, 'capitano', 'r1'); joinColony(cap, col);
+    const v = addUnit('nave', c, r, null, 'r1', 'vascello');
+    const pil = addUnit('colono', c, r, 'pilota', 'r1'); pil.aboard = v.id;
+    S.fac.r1.war = 0; S.fac.r1.rel = 80;
+    rivalsTurn();
+    expect(cap.aboard).toBe(v.id);
+    expect(pil.aboard).toBe(0);
+    expect(pil.inColony).toBe(col.id);
+  });
+});

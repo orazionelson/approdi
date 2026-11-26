@@ -1,8 +1,8 @@
 // Intelligenza delle compagnie rivali.
-import { W, H, DIFF, TERR, BLD, BASEP, FACT, RIVALS, HIRE_KEYS, SKILL, HORSES_PER_RIDER } from './data';
+import { W, H, DIFF, TERR, BLD, BASEP, FACT, RIVALS, HIRE_KEYS, SKILL, HORSES_PER_RIDER, NAVIGATORS } from './data';
 import type { BuildingKey, Good, Owner, Company, SkillKey } from './data';
 import { nbrs, dist, type Pt } from './hex';
-import { S, T, C, colonyAt, villageAt, mapUnitsAt, colWorkers, addUnit, killUnit, log, maxMP, sellP, buyP, passengers, roomFor, isEmporio, holdsUsed, holdsOf, expertPrice, shipDef, shipKind, cmp, type Colony, type Unit, type Faction, type Job } from './state';
+import { S, T, C, colonyAt, villageAt, mapUnitsAt, colWorkers, addUnit, killUnit, log, maxMP, sellP, buyP, passengers, roomFor, isEmporio, holdsUsed, holdsOf, expertPrice, shipDef, shipKind, cmp, navigatorOf, boardBlock, type Colony, type Unit, type Faction, type Job } from './state';
 import { mountUnit, bldWorkers, makeColony, joinColony, bestJob, canFound, startFounding, centerOut, workerTileOut, goodsOfTile, tileYield, canAfford, calcColony, capOf, buildBlock, hasDock, orderShip } from './colony';
 import { findPath, advance } from './movement';
 import { aiSell, aiBuy, aiRecruit, aiRecruitPrice } from './market';
@@ -178,7 +178,9 @@ function aiColony(col: Colony, F: Faction, trade = false) {
   if (col.b.molo && hasMasters2(col) && !col.b.magazzino) naval.push('magazzino');
   if (col.b.porto && !buildBlock(col, 'cantiere_navale')) naval.push('cantiere_navale');
   if (hasMasters2(col)) wanted.push(...naval);
-  if (col.b.collegio && (ws.length >= 9 || (capital && ws.length >= 7)) && !(hasMasters2(col) && !col.b.cantiere_navale)) wanted.push('accademia');
+  // con un vascello in mare, la colonia del cantiere vuole l'Accademia per formare un capitano
+  const forCaptain = !!col.b.cantiere_navale && warships(col.own as Company) > 0;
+  if (col.b.collegio && ((ws.length >= 9 || (capital && ws.length >= 7)) && !(hasMasters2(col) && !col.b.cantiere_navale) || forCaptain)) wanted.push('accademia');
   if (!hasMasters2(col)) wanted.push(...naval);
   // nella colonia principale si risparmia per gli edifici di studio prima di stalle e officine
   const saving = capital && (wanted.some(k => (k === 'scuola' || k === 'collegio' || k === 'accademia' || k === 'porto' || k === 'cantiere_navale') && !col.b[k]) || (hasMasters2(col) && !col.b.cantiere_navale));
@@ -365,7 +367,7 @@ export function botTurn(opt: { indep?: boolean } = {}) {
 
 // ======================= NAVE: COMMERCIO E RECLUTE =======================
 /** Contatori per il banco di prova (non salvati). */
-export const aiStats = { trips: 0, recruits: 0, students: 0, sold: 0, sAssi: 0, sMil: 0, sNeed: 0, sRec: 0, abs: 0, porti: 0, cantieri: 0, vascelli: 0, cannonate: 0, tCantiere: 0, tVascello: 0, tScuola: 0, tCollegio: 0, tMastri: 0 };
+export const aiStats = { trips: 0, recruits: 0, students: 0, sold: 0, sAssi: 0, sMil: 0, sNeed: 0, sRec: 0, abs: 0, porti: 0, cantieri: 0, vascelli: 0, cannonate: 0, tCantiere: 0, tVascello: 0, tScuola: 0, tCollegio: 0, tMastri: 0, piloti: 0, capitani: 0, imbarchi: 0 };
 /** Quanta merce tenere in colonia; il resto si vende. */
 function keepOf(col: Colony, g: Good): number {
   switch (g) {
@@ -415,7 +417,8 @@ function aiShip(u: Unit, f: Company, F: Faction) {
     // scarica merci e passeggeri
     for (const g in u.cargo) { here.store[g as Good] = (here.store[g as Good] || 0) + (u.cargo[g as Good] || 0); }
     u.cargo = {};
-    for (const p of passengers(u)) joinColony(p, here);
+    // il pilota o il capitano restano a bordo: guidano la nave
+    for (const p of passengers(u)) if (!(p.skill && NAVIGATORS.includes(p.skill))) joinColony(p, here);
     // carica ciò che si può vendere
     let loaded = 0;
     for (const g of SELLABLE) {
@@ -493,6 +496,12 @@ function aiYard(col: Colony, F: Faction) {
     col.store.assi = (col.store.assi || 0) + Math.round(6 * navy);
     col.store.attrezzi = (col.store.attrezzi || 0) + Math.round(5 * navy);
   }
+  // e poi l'Accademia, per i capitani dei vascelli
+  if (navy && col.b.cantiere_navale && col.b.collegio && !col.b.accademia && warships(f) > 0) {
+    col.store.assi = (col.store.assi || 0) + Math.round(3 * navy);
+    col.store.attrezzi = (col.store.attrezzi || 0) + Math.round(2 * navy);
+    col.store.tessuti = (col.store.tessuti || 0) + Math.round(2 * navy);
+  }
   if (!navy && f !== 'p') return;
   if (!col.b.cantiere_navale || col.yard || !wantsWarship(f)) return;
   if (!orderShip(col, 'vascello')) {
@@ -545,6 +554,8 @@ function chooseCourse(col: Colony, u: Unit, cs: SkillKey[]): SkillKey | null {
   if (!u.skill) {
     if (r.net.cibo < 3 && cs.includes('agricoltore')) return 'agricoltore';
     if (capital && coastal && col.b.collegio && !has('fabbro') && !has('mastro_fabbro') && cs.includes('fabbro')) return 'fabbro';
+    // un pescatore da mandare poi al Collegio, se mancano navigatori
+    if (capital && coastal && col.b.molo && col.b.collegio && navNeeds(f).pilots > 0 && !has('pescatore') && !has('pilota') && cs.includes('pescatore')) return 'pescatore';
     if (capital && coastal && col.b.collegio && !has('falegname') && !has('maestro_ascia') && cs.includes('falegname')) return 'falegname';
     // un falegname o due bastano; poi chi taglia il legname o estrae il minerale che serve alle botteghe
     const n = (k: SkillKey) => colWorkers(col).filter(x => x.skill === k || x.course?.to === k).length;
@@ -554,6 +565,10 @@ function chooseCourse(col: Colony, u: Unit, cs: SkillKey[]): SkillKey | null {
     if (n('fabbro') < 1 && cs.includes('fabbro')) return 'fabbro';
     return cs.includes('boscaiolo') ? 'boscaiolo' : cs[0];
   }
+  // la carriera di mare: un navigatore per ogni nave, un capitano per ogni vascello
+  const nav = navNeeds(f);
+  if (u.skill === 'pescatore' && cs.includes('pilota') && nav.pilots > 0) return 'pilota';
+  if (u.skill === 'pilota' && cs.includes('capitano') && nav.captains > 0) return 'capitano';
   if (u.skill === 'agricoltore' && cs.includes('agronomo') && nbrs(col.c, col.r).some(([a, b]) => T(a, b).owner === col.id && T(a, b).t === 'palude')) return 'agronomo';
   if (u.skill === 'agricoltore' || u.skill === 'pescatore') return null; // chi sfama la colonia resta al suo posto
   if (cs.includes('missionario') && !mine.some(x => x.skill === 'missionario')
@@ -568,7 +583,9 @@ function aiSchool(col: Colony) {
   const ws = colWorkers(col), students = ws.filter(isStudent);
   if (students.length >= (ws.length >= 10 || col.b.collegio ? 2 : 1) || ws.length < (col.b.collegio ? 4 : 5)) return;
   // prima chi può diventare mastro, poi chi non ha un mestiere, poi gli altri esperti
-  const rank = (u: Unit) => col.b.collegio && (u.skill === 'falegname' || u.skill === 'fabbro') ? -1 : u.skill ? 1 : 0;
+  const nav = navNeeds(col.own as Company);
+  const rank = (u: Unit) => col.b.collegio && (u.skill === 'falegname' || u.skill === 'fabbro') ? -1
+    : col.b.collegio && u.skill === 'pescatore' && nav.pilots > 0 ? -1 : col.b.accademia && u.skill === 'pilota' && nav.captains > 0 ? -1 : u.skill ? 1 : 0;
   for (const u of ws.slice().sort((a, b) => rank(a) - rank(b))) {
     if (isStudent(u)) continue;
     const cs = coursesFor(col, u).map(c => c.to);
@@ -577,6 +594,7 @@ function aiSchool(col: Colony) {
     if (!to) continue;
     u.job = { k: 'b', b: 'scuola' };
     setCourse(col, u, to); aiStats.students++;
+    if (to === 'pilota') aiStats.piloti++; if (to === 'capitano') aiStats.capitani++;
     return;
   }
 }
@@ -593,6 +611,33 @@ function aiSpecialists(col: Colony) {
     }
   }
   for (const u of mapUnitsAt(col.c, col.r)) if (u.own === f && u.armed && !u.mounted && (col.store.cavalli || 0) >= HORSES_PER_RIDER + 4) mountUnit(u);
+  aiBoardNavigators(col);
+}
+/** Quanti piloti e capitani mancano alla compagnia: uno per nave, un capitano per ogni vascello (studenti compresi). */
+function navNeeds(f: Company) {
+  const ships = S.units.filter(u => u.own === f && u.type === 'nave'), mine = S.units.filter(u => u.own === f);
+  const count = (k: SkillKey) => mine.filter(u => u.skill === k || u.course?.to === k).length;
+  const warships = ships.filter(s => shipKind(s) === 'vascello').length;
+  const captains = warships - count('capitano');
+  // per un capitano serve un pilota in più, che resti in colonia a studiare all'Accademia
+  return { pilots: ships.length + Math.max(0, captains) - count('pilota') - count('capitano'), captains };
+}
+/** In porto, piloti e capitani della colonia salgono sulle navi che non ne hanno; il capitano preferisce il vascello. */
+function aiBoardNavigators(col: Colony) {
+  const f = col.own as Company;
+  const ships = S.units.filter(s => s.own === f && s.type === 'nave' && s.c === col.c && s.r === col.r && !s.dmg)
+    .sort((a, b) => (shipKind(b) === 'vascello' ? 1 : 0) - (shipKind(a) === 'vascello' ? 1 : 0));
+  for (const s of ships) {
+    const cur = navigatorOf(s), war = shipKind(s) === 'vascello';
+    if (cur && (cur.skill === 'capitano' || !war)) continue;
+    const ws = colWorkers(col).filter(u => !isStudent(u));
+    const pick = ws.find(u => u.skill === 'capitano' && (war || !ships.some(x => shipKind(x) === 'vascello' && !navigatorOf(x)))) ?? (cur ? undefined : ws.find(u => u.skill === 'pilota'));
+    if (!pick || ws.length <= 2 || boardBlock(pick, s) && !(cur && holdsUsed(s) >= holdsOf(s))) continue;
+    // il capitano dà il cambio al pilota, che torna al lavoro in colonia
+    if (cur) joinColony(cur, col);
+    pick.inColony = 0; pick.job = null; pick.course = null; pick.aboard = s.id; pick.c = s.c; pick.r = s.r; pick.mp = 0;
+    aiStats.imbarchi++;
+  }
 }
 function aiSpecialistUnit(u: Unit, f: Company): boolean {
   if (u.skill === 'missionario' && !u.armed) {
