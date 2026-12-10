@@ -2,7 +2,64 @@
 
 Gioco di colonizzazione a turni su mappa esagonale: esplora un arcipelago, fonda colonie, produci e commercia, e ottieni la Carta d'Autonomia prima delle compagnie rivali.
 
-## Comandi
+## Come giocare
+
+Il gioco è un'unica pagina web: gira in qualsiasi browser recente (Chrome, Edge, Firefox, Safari), anche senza connessione.
+Ci sono tre modi per aprirlo, dal più semplice.
+
+### 1. Online
+
+La versione pubblicata è su https://claude.ai/artifact/KzwotkQsBcfRoLcnJQgjZW. La pagina è privata: per farla
+provare ad altri bisogna condividerla dal suo menu di condivisione.
+
+### 2. Il file pronto, senza installare nulla
+
+A ogni aggiornamento GitHub prepara il gioco in un unico file:
+
+1. nel repository su GitHub apri la scheda **Actions**;
+2. scegli l'ultima esecuzione riuscita (spunta verde) di **Controlli**;
+3. in fondo alla pagina, sotto **Artifacts**, scarica **approdi-gioco** (serve aver fatto l'accesso a GitHub);
+4. estrai lo zip e apri `index.html` con un doppio clic.
+
+I file restano scaricabili per 30 giorni dopo ogni esecuzione.
+
+### 3. Dal codice
+
+Serve [Node.js](https://nodejs.org) 22 (o 20.19 e successivi).
+
+```bash
+git clone https://github.com/orazionelson/approdi.git
+```
+
+```bash
+cd approdi
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Poi apri nel browser l'indirizzo che compare nel terminale, di solito http://localhost:5173. Le modifiche al codice si
+vedono subito, senza ricaricare. Per avere invece il file unico da aprire con un doppio clic:
+
+```bash
+npm run build
+```
+
+e apri `dist/index.html`.
+
+### In partita
+
+- **Menu → Manuale** spiega tutto, con le illustrazioni; la prima schermata porta ai «Primi passi».
+- Il **Consigliere** (pulsante in alto o tasto `C`) suggerisce le mosse più utili in quel momento.
+- **Invio** chiude il turno. La partita si salva da sola a ogni turno, nel browser: ogni browser, e ogni modo di
+  aprire il gioco (online, file, `npm run dev`), ha i suoi salvataggi separati.
+
+## Comandi per lo sviluppo
 
 ```bash
 npm install

@@ -24,6 +24,12 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Gioco pronto da scaricare
+        uses: actions/upload-artifact@v7
+        with:
+          name: approdi-gioco
+          path: dist/index.html
+          retention-days: 30
       - name: Browser per i test
         run: npx playwright install --with-deps chromium
       - name: Test dell'interfaccia nel browser
