@@ -5,14 +5,9 @@ Gioco di colonizzazione a turni su mappa esagonale: esplora un arcipelago, fonda
 ## Come giocare
 
 Il gioco è un'unica pagina web: gira in qualsiasi browser recente (Chrome, Edge, Firefox, Safari), anche senza connessione.
-Ci sono tre modi per aprirlo, dal più semplice.
+Ci sono due modi per aprirlo.
 
-### 1. Online
-
-La versione pubblicata è su https://claude.ai/artifact/KzwotkQsBcfRoLcnJQgjZW. La pagina è privata: per farla
-provare ad altri bisogna condividerla dal suo menu di condivisione.
-
-### 2. Il file pronto, senza installare nulla
+### 1. Il file pronto, senza installare nulla
 
 A ogni aggiornamento GitHub prepara il gioco in un unico file:
 
@@ -23,7 +18,7 @@ A ogni aggiornamento GitHub prepara il gioco in un unico file:
 
 I file restano scaricabili per 30 giorni dopo ogni esecuzione.
 
-### 3. Dal codice
+### 2. Dal codice
 
 Serve [Node.js](https://nodejs.org) 22 (o 20.19 e successivi).
 
@@ -57,7 +52,7 @@ e apri `dist/index.html`.
 - **Menu → Manuale** spiega tutto, con le illustrazioni; la prima schermata porta ai «Primi passi».
 - Il **Consigliere** (pulsante in alto o tasto `C`) suggerisce le mosse più utili in quel momento.
 - **Invio** chiude il turno. La partita si salva da sola a ogni turno, nel browser: ogni browser, e ogni modo di
-  aprire il gioco (online, file, `npm run dev`), ha i suoi salvataggi separati.
+  aprire il gioco (file o `npm run dev`), ha i suoi salvataggi separati.
 
 ## Comandi per lo sviluppo
 
