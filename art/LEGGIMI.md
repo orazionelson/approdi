@@ -20,7 +20,6 @@ edifici e luoghi.
 
 ## Formati
 
-
 - PNG con sfondo trasparente, nomi in minuscolo senza spazi.
 - `personaggi/`: tela 256 × 256, piedi in (128, 236), rivolti a destra.
   `colono`, `agricoltore`, `pescatore`, `boscaiolo`, `minatore`, `raccoglitore`, `falegname`,
