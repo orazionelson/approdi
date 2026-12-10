@@ -1,9 +1,25 @@
 # Grafica illustrata
 
-Le immagini messe qui sostituiscono i disegni in codice (PNG o WebP). Le regole complete sono nella
-"Scheda tecnica degli sprite di Approdi": https://claude.ai/artifact/YKugAFUCbmX5byY78PpMif
+Le immagini messe qui sostituiscono i disegni in codice (PNG o WebP). Ogni immagine mancante resta disegnata in codice,
+quindi si possono aggiungere una alla volta.
 
-In breve:
+## Stile
+
+- Illustrazione pittorica realistica, come in un gioco di strategia storico curato: luce naturale, tessuti, legno
+  e metallo dettagliati. Ambientazione: colonie del Seicento in un arcipelago immaginario.
+- Il Popolo delle Maree è inventato: niente costumi, simboli o tratti presi da popoli reali.
+- Un solo soggetto per immagine, intero e centrato, con un po' di margine; niente testo, cornici o ombre sul terreno.
+- Personaggi in piedi, figura intera con i piedi visibili, di tre quarti rivolti a destra. Navi di fianco, prua a destra.
+  Edifici e luoghi visti dall'alto di tre quarti, su un piccolo lembo di terreno.
+- Le bandiere delle navi e della colonia più piccola vanno bianche: il gioco le colora con il colore della compagnia.
+
+Per i generatori di immagini si chiude il prompt con il formato, per esempio: «Single character, centered, plain solid
+white background, no ground shadow, no text, no border. Square format 1:1.» per un personaggio, oppure
+«...plain solid white background, no surrounding landscape, no text, no border. Landscape format 4:3.» per navi,
+edifici e luoghi.
+
+## Formati
+
 
 - PNG con sfondo trasparente, nomi in minuscolo senza spazi.
 - `personaggi/`: tela 256 × 256, piedi in (128, 236), rivolti a destra.

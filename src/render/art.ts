@@ -1,5 +1,5 @@
 // Grafica illustrata: le immagini nella cartella art/ sostituiscono i disegni in codice.
-// Le regole (nomi, tele, punti di appoggio) sono quelle della "Scheda tecnica degli sprite di Approdi".
+// Le regole (nomi, tele, punti di appoggio, stile) sono in art/LEGGIMI.md.
 // Se un'immagine manca, le funzioni restituiscono false e resta il disegno in codice.
 import { FACT } from '../engine/data';
 import { colWorkers, shipKind, type Unit, type Colony, type Village } from '../engine/state';
