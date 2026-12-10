@@ -180,6 +180,8 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     expect(await page.evaluate(id => window.__approdi.S.units.find(x => x.id === id)!.job!.k, who)).toBe('t');
     await drag(page, `.scene .fig[data-id="${who}"]`, '.plot[data-b="falegnameria"]');
     expect(await page.evaluate(id => { const u = window.__approdi.S.units.find(x => x.id === id)!; return u.job && u.job.k === 'b' ? u.job.b : null; }, who)).toBe('falegnameria');
+    // dopo un trascinamento la scena ignora per un attimo il clic successivo (il clic «fantasma» del rilascio)
+    await page.waitForTimeout(500);
     // si costruisce il magazzino dal suo lotto
     await page.click('.plot[data-b="magazzino"]');
     await page.click('.pop [data-act="build"][data-b="magazzino"]');
