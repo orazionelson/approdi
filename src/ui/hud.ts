@@ -4,7 +4,7 @@ import type { Good } from '../engine/data';
 import { idx } from '../engine/hex';
 import {
   S, T, U, C, vis, maxMP, cmp, markup, navigatorOf, colonyAt, villageAt, isEmporio, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, boardBlock, unitName, colWorkers, effTax,
-  type Tile,
+  type Tile, type Unit,
 } from '../engine/state';
 import { calcColony, canFound, goodsOfTile, tileYield, tname } from '../engine/colony';
 import { defenseOf, unitStr, isWarship, onWarship } from '../engine/combat';
@@ -16,6 +16,7 @@ import { TEN_INSPECT } from '../engine/company';
 import { flags } from '../render/camera';
 import { ui, selUnit } from './state';
 import { renderModal } from './modals';
+import { personArtUrl, shipArtUrl } from '../render/art';
 import { tipsBox, advise, urgentCount } from './advisor';
 import { play } from '../audio/sound';
 
@@ -40,6 +41,12 @@ export function skillDesc(k: string) {
   return 'Lavora il doppio in ' + BLD[sk.b!].n.toLowerCase();
 }
 export const dotColor = (skill: string | null, fallback = '#3a3a3a') => skill ? SKILL[skill as keyof typeof SKILL].col : fallback;
+/** Ritratto rotondo di un'unità, ritagliato dal suo sprite (testa e busto); per le navi, la nave intera. */
+export function portrait(u: Unit) {
+  const url = u.type === 'nave' ? shipArtUrl(u) : personArtUrl(u);
+  if (!url) return `<span class="dot" style="border-color:${u.type === 'nave' ? '#7a4b2a' : dotColor(u.skill)}"></span>`;
+  return `<span class="pt ${u.type === 'nave' ? 'ship' : ''}" style="--ring:${u.type === 'nave' ? '#7a4b2a' : dotColor(u.skill, '#8a8172')}"><img src="${url}" alt="" draggable="false"></span>`;
+}
 
 let toastT = 0;
 export function toast(m: string) {
@@ -120,7 +127,7 @@ function unitPanel(su: NonNullable<ReturnType<typeof selUnit>>) {
     if (!isEmporio(su.c, su.r) && D.emporio && !S.indep) h += `<button class="btn" data-act="toemp">Rotta per l’Emporio</button>`;
     h += '</div>';
     h += `<div class="label">Stive ${holdsUsed(su)} / ${holdsOf(su)}${D.goods ? '' : ' · solo milizie'}</div>`;
-    if (pas.length) { h += '<div class="row" style="margin-top:0">'; for (const u of pas) h += `<button class="chip" data-act="sel" data-id="${u.id}"><span class="dot" style="border-color:${dotColor(u.skill)}"></span>${esc(unitName(u))}</button>`; h += '</div>'; }
+    if (pas.length) { h += '<div class="row" style="margin-top:0">'; for (const u of pas) h += `<button class="chip" data-act="sel" data-id="${u.id}">${portrait(u)}${esc(unitName(u))}</button>`; h += '</div>'; }
     const cg = Object.entries(su.cargo || {}) as [Good, number][];
     if (cg.length) { h += '<div class="kv">'; for (const [g, a] of cg) h += `<span>${sw(g)}${GN[g]}</span><span>${a}</span>`; h += '</div>'; }
     if (!pas.length && !cg.length) h += '<div class="sub">Stive vuote.</div>';
@@ -148,7 +155,7 @@ export function renderPanel() {
     else if (r.net.cibo < 0) h += `<div class="hint warn">Il cibo cala di ${-r.net.cibo} a turno.</div>`;
     if (outside.length) {
       h += '<div class="label">Fuori dalle mura</div><div class="row" style="margin-top:0">';
-      for (const u of outside) h += `<button class="chip" data-act="sel" data-id="${u.id}"><span class="dot" style="border-color:${u.type === 'nave' ? '#7a4b2a' : dotColor(u.skill)}"></span>${esc(unitName(u))}</button>`;
+      for (const u of outside) h += `<button class="chip" data-act="sel" data-id="${u.id}">${portrait(u)}${esc(unitName(u))}</button>`;
       h += '</div>';
     }
   } else if (ui.sel && ui.sel.kind === 'tile') {

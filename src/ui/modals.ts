@@ -10,8 +10,10 @@ import { sceneHTML, resetLand, yardHTML, dockLevel } from './scene';
 import { manualHTML } from './manual';
 import { advisorHTML } from './advisor';
 import { buildingArt, artUrl } from '../render/art';
+import { wc } from '../render/camera';
+import { snapshotTerrain } from '../render/terrain';
 import { coursesFor, schoolLevel, LEVEL_NAME } from '../engine/school';
-import { $, esc, sw, yieldsText, dotColor, skillDesc } from './hud';
+import { $, esc, sw, yieldsText, skillDesc, portrait } from './hud';
 
 export function openModal(kind: NonNullable<typeof ui.modal>, arg: number | string | null = null) {
   ui.modal = kind; ui.modalArg = arg; ui.picked = null; ui.plot = null;
@@ -52,7 +54,19 @@ function schoolDesc(col: Colony) {
 }
 function chip(u: Unit) {
   const pk = ui.picked === u.id;
-  return `<button class="chip ${pk ? 'picked' : ''}" data-act="pick" data-id="${u.id}"><span class="dot" style="border-color:${pk ? '' : dotColor(u.skill)}"></span>${esc(unitName(u))}</button>`;
+  return `<button class="chip ${pk ? 'picked' : ''}" data-act="pick" data-id="${u.id}">${portrait(u)}${esc(unitName(u))}</button>`;
+}
+/** Il terreno vero di una casella, fotografato dalla mappa una volta sola (si rifà se il terreno cambia). */
+const tileShots = new Map<string, string>();
+function tileImage(c: number, r: number): string | null {
+  const key = c + ',' + r + ',' + T(c, r).t + ',' + (T(c, r).f || 0);
+  const hit = tileShots.get(key); if (hit) return hit;
+  const [x, y] = wc(c, r);
+  const shot = snapshotTerrain(x, y, 3.2, 150, 112);
+  if (!shot) return null;
+  const url = shot.toDataURL('image/jpeg', .82);
+  tileShots.set(key, url);
+  return url;
 }
 function colonyHTML(col: Colony) {
   const r = calcColony(col), ws = colWorkers(col), outside = mapUnitsAt(col.c, col.r).filter(u => u.type === 'colono' && u.own === 'p' && !u.task), ship = portShip(col), cap = capOf(col);
@@ -64,14 +78,15 @@ function colonyHTML(col: Colony) {
   h += `<div class="cols"><div style="min-width:0"><div class="label">Territorio</div><div class="ring">`;
   const card = (i: number) => {
     if (i < 0) {
-      const o = centerOut(col), t = T(col.c, col.r);
-      return `<div class="tcard center"><span class="tstripe" style="background:${TERR[t.t].col}"></span><span class="tn">${TERR[t.t].n}</span><span class="ty">Centro della colonia</span><span class="out">${Object.entries(o).map(([g, a]) => '+' + a + ' ' + GN[g as keyof typeof GN]).join('<br>')}</span></div>`;
+      const o = centerOut(col), t = T(col.c, col.r), bg = tileImage(col.c, col.r);
+      return `<div class="tcard center ${bg ? 'tex' : ''}" ${bg ? `style="background-image:url(${bg})"` : ''}><span class="tstripe" style="background:${TERR[t.t].col}"></span><span class="tn">${TERR[t.t].n}</span><span class="ty">Centro della colonia</span><span class="out">${Object.entries(o).map(([g, a]) => '+' + a + ' ' + GN[g as keyof typeof GN]).join('<br>')}</span></div>`;
     }
     const [a, b] = ndir(col.c, col.r, i);
     if (!inb(a, b)) return '<div class="tcard off"></div>';
     const t = T(a, b), mine = t.owner === col.id, own = mine && (!TERR[t.t].water || !!col.b.molo);
     const w = ws.find(u => u.job && u.job.k === 't' && u.job.c === a && u.job.r === b);
-    let x = `<div class="tcard ${own ? '' : 'off'} ${own && pu ? 'target' : ''}" ${own ? `data-act="tile" data-c="${a}" data-r="${b}" tabindex="0"` : ''}><span class="tstripe" style="background:${TERR[t.t].col}"></span><span class="tn">${tname(t)}${t.res ? ' ◆' : ''}</span><span class="ty">${own ? yieldsText(t) : mine ? yieldsText(t) + ' · serve un molo' : villageAt(a, b) ? 'Villaggio' : 'Fuori dal territorio'}</span>`;
+    const bg = tileImage(a, b);
+    let x = `<div class="tcard ${bg ? 'tex' : ''} ${own ? '' : 'off'} ${own && pu ? 'target' : ''}" ${bg ? `style="background-image:url(${bg})"` : ''} ${own ? `data-act="tile" data-c="${a}" data-r="${b}" tabindex="0"` : ''}><span class="tstripe" style="background:${TERR[t.t].col}"></span><span class="tn">${tname(t)}${t.res ? ' ◆' : ''}</span><span class="ty">${own ? yieldsText(t) : mine ? yieldsText(t) + ' · serve un molo' : villageAt(a, b) ? 'Villaggio' : 'Fuori dal territorio'}</span>`;
     if (w && w.job && w.job.k === 't') {
       const g = w.job.g, out = workerTileOut(w, col, a, b, g);
       x += chip(w) + `<span class="out">+${out} ${GN[g]}</span>`;
