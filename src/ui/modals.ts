@@ -1,5 +1,5 @@
 // Finestre: colonia, Emporio, diplomazia, attacco, aiuto, fine partita.
-import { DIFF, GOAL, GROW, GOODS, GN, TERR, BLD, SKILL, HIRE_KEYS, BASEP, FACT, RIVALS, BUILDING_KEYS, mood, isRival } from '../engine/data';
+import { DIFF, GOAL, GROW, GOODS, GN, GC, TERR, BLD, SKILL, HIRE_KEYS, BASEP, FACT, RIVALS, BUILDING_KEYS, mood, isRival } from '../engine/data';
 import { inb, ndir } from '../engine/hex';
 import { S, T, U, C, villageAt, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, boardBlock, roomFor, unitName, colWorkers, effTax, sellP, buyP, colonistPrice, expertPrice, cmp, markup, markupParts, type Unit, type Colony } from '../engine/state';
 import { tenLabel, tributeCost, canProtest, protestCost, recruitBanned, indepBlock, TEN_INSPECT, TEN_RECRUIT, TEN_SEIZE, TAX_MAX, INDEP_AUTO, INDEP_TEN, WAVES, WAVE_EVERY } from '../engine/company';
@@ -120,14 +120,19 @@ function colonyHTML(col: Colony) {
     h += '</div>';
   }
   if (col.b.cantiere_navale) h += `<div class="label">${BLD[dockLevel(col)].n}</div>${yardHTML(col)}`;
-  h += `</div><div style="min-width:0"><div class="label">Magazzino · capienza ${cap}</div><div class="tablewrap"><table class="store"><thead><tr><th>Merce</th><th>Scorta</th><th>Per turno</th>${ship ? '<th>In nave</th><th></th>' : ''}</tr></thead><tbody>`;
+  const store = buildingArt('magazzino');
+  h += `</div><div style="min-width:0"><div class="ledger"><div class="ledger-head">${store ? `<img src="${store}" alt="">` : ''}<div><b>Magazzino</b><small>Capienza ${cap} per merce${col.b.magazzino ? '' : ' · con il Magazzino diventa 200'}. Il cibo arriva a ${GROW * 2}: con ${GROW} nasce un colono.</small></div></div>
+  <div class="tablewrap"><table class="store"><thead><tr><th>Merce</th><th>Scorta</th><th>Per turno</th>${ship ? '<th>In nave</th><th></th>' : ''}</tr></thead><tbody>`;
   for (const g of GOODS) {
-    const n = r.net[g];
-    h += `<tr><td>${sw(g)}${GN[g]}</td><td>${col.store[g]}${g === 'cibo' ? ' / ' + GROW : ''}</td><td class="${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n}</td>`;
+    const n = r.net[g], q = col.store[g] || 0;
+    // barra: per il cibo quanto manca al prossimo colono, per le altre merci quanto è pieno il magazzino
+    const pct = Math.min(100, Math.round(q / (g === 'cibo' ? GROW : cap) * 100));
+    const full = g !== 'cibo' && q >= cap - 10, lost = g !== 'cibo' && q + n > cap;
+    h += `<tr class="${full ? 'full' : ''}"><td>${sw(g)}${GN[g]}</td><td><span class="lv-num">${q}${g === 'cibo' ? ' / ' + GROW : ''}</span><span class="lv ${g === 'cibo' ? 'food' : ''} ${full ? 'full' : ''}" title="${g === 'cibo' ? 'Verso il prossimo colono' : 'Riempimento del magazzino'}: ${pct}%"><i style="width:${pct}%;${g === 'cibo' || full ? '' : `background:${g === 'fibra' ? '#a8956a' : GC[g]}`}"></i></span>${lost ? '<small class="neg">l’eccesso si perde</small>' : ''}</td><td class="${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n}</td>`;
     if (ship) { const shq = ship.cargo?.[g] || 0; h += `<td>${shq}</td><td><button class="btn small" data-act="load" data-g="${g}" ${col.store[g] > 0 && roomFor(ship, g) > 0 ? '' : 'disabled'} title="Carica fino a 100">Carica</button> <button class="btn small" data-act="unload" data-g="${g}" ${shq ? '' : 'disabled'} title="Scarica fino a 100">Scarica</button></td>`; }
     h += '</tr>';
   }
-  h += '</tbody></table></div>';
+  h += '</tbody></table></div></div>';
   if (r.net.cibo > 0) h += `<p class="meta">Nuovo colono tra ${Math.ceil((GROW - col.store.cibo) / r.net.cibo)} turni.</p>`;
   else if (r.net.cibo < 0) h += `<p class="neg">Le scorte di cibo calano: sposta un colono su un terreno che dia cibo.</p>`;
   if (ship) h += `<p class="meta">${esc(unitName(ship))} in porto · stive ${holdsUsed(ship)}/${holdsOf(ship)}. ${shipDef(ship).goods ? 'Ogni stiva tiene 100 merci o un passeggero.' : 'Il vascello imbarca solo milizie.'}</p>`;

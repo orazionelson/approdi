@@ -1,5 +1,5 @@
 // Scena della colonia: la campagna attorno (vero terreno), la piazza con i lotti degli edifici, la banchina.
-import { GOODS, GN, GC, GROW, BLD, SKILL, TERR, SHIPS, SHIP_KEYS } from '../engine/data';
+import { GOODS, GN, GROW, BLD, SKILL, TERR, SHIPS, SHIP_KEYS } from '../engine/data';
 import type { BuildingKey } from '../engine/data';
 import { inb, ndir } from '../engine/hex';
 import { T, U, colWorkers, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, roomFor, unitName, villageAt, type Colony, type Unit } from '../engine/state';
@@ -11,6 +11,7 @@ import { snapshotTerrain } from '../render/terrain';
 import { personArtUrl, artUrl, buildingArt, shipArtUrl } from '../render/art';
 import { ui, portShips, portShip } from './state';
 import { esc } from './hud';
+import { goodIcon } from './icons';
 
 /** Lotti della piazza: posizione della base in percentuale sull'immagine della piazza. */
 const PLOTS: [BuildingKey, number, number][] = [
@@ -172,7 +173,7 @@ function dockHTML(col: Colony) {
     const n = r.net[g], q = col.store[g] || 0;
     if (!q && !n && (g === 'cavalli' || g === 'pellicce')) continue;
     const full = g !== 'cibo' && q >= cap;
-    h += `<div class="crate ${full ? 'full' : ''}" data-g="${g}" title="${GN[g]}"><span class="sw" style="background:${GC[g]}"></span><span class="cn">${GN[g]}</span><b class="num">${q}${g === 'cibo' ? '/' + GROW : ''}</b><span class="num ${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n || ''}</span>`;
+    h += `<div class="crate ${full ? 'full' : ''}" data-g="${g}" title="${GN[g]}">${goodIcon(g)}<span class="cn">${GN[g]}</span><b class="num">${q}${g === 'cibo' ? '/' + GROW : ''}</b><span class="num ${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n || ''}</span>`;
     if (ship) h += `<span class="cbtns"><button class="btn small" data-act="load" data-g="${g}" ${q > 0 && roomFor(ship, g) > 0 ? '' : 'disabled'} title="Carica 100 sulla nave">↑</button><button class="btn small" data-act="unload" data-g="${g}" ${ship.cargo?.[g] ? '' : 'disabled'} title="Scarica 100 dalla nave">↓</button>${ship.cargo?.[g] ? `<small class="num">${ship.cargo[g]}</small>` : ''}</span>`;
     h += '</div>';
   }

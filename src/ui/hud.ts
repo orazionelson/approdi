@@ -1,5 +1,5 @@
 // Barra superiore, pannello laterale, registro, avvisi.
-import { GOAL, GROW, GOODS, GN, GC, SKILL, BLD, TERR, RES, RIVALS, FACT, mood, isRival } from '../engine/data';
+import { GOAL, GROW, GOODS, GN, SKILL, BLD, TERR, RES, RIVALS, FACT, mood, isRival } from '../engine/data';
 import type { Good } from '../engine/data';
 import { idx } from '../engine/hex';
 import {
@@ -18,11 +18,13 @@ import { ui, selUnit } from './state';
 import { renderModal } from './modals';
 import { personArtUrl, shipArtUrl } from '../render/art';
 import { tipsBox, advise, urgentCount } from './advisor';
+import { goodIcon } from './icons';
 import { play } from '../audio/sound';
 
 export const $ = (id: string) => document.getElementById(id)!;
 export const esc = (s: unknown) => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
-export const sw = (g: Good) => `<span class="sw" style="background:${GC[g]}"></span>`;
+/** Il segno di una merce accanto al suo nome: l'icona disegnata. */
+export const sw = (g: Good) => goodIcon(g);
 export function yieldsText(t: Tile) {
   const parts = goodsOfTile(t).map(g => GN[g] + ' ' + tileYield(t, g));
   return parts.join(' · ') || '—';

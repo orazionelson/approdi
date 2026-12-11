@@ -1,7 +1,7 @@
 // Il manuale illustrato: capitoli con le illustrazioni del gioco. Numeri, costi e soglie vengono
 // dalle tabelle del motore, così il manuale resta giusto quando le regole cambiano.
 import {
-  GOAL, GROW, GOODS, GN, GC, BASEP, TERR, BLD, BUILDING_KEYS, SKILL, SHIPS, SHIP_KEYS, DIFF, MOODS, FACT, RIVALS,
+  GOAL, GROW, GOODS, GN, BASEP, TERR, BLD, BUILDING_KEYS, SKILL, SHIPS, SHIP_KEYS, DIFF, MOODS, FACT, RIVALS,
   HORSES_PER_RIDER, REPAIR_TURNS, type SkillKey, type BuildingKey, type TerrainKey, type Good,
 } from '../engine/data';
 import { STUDY_TURNS } from '../engine/school';
@@ -12,6 +12,7 @@ import {
 } from '../engine/company';
 import { artUrl, buildingArt, figureUrl } from '../render/art';
 import { esc, skillDesc } from './hud';
+import { goodIcon } from './icons';
 
 export const CHAPTERS = [
   ['benvenuti', 'Benvenuti ad Approdi'],
@@ -123,7 +124,7 @@ function merci() {
   };
   return `<div class="mhero">${img(artUrl('luoghi/emporio'), 'mhero-img', 'L’Emporio della Compagnia')}
   <p class="mlead">Le materie prime diventano merci lavorate nelle botteghe. Ciò che avanza si vende all’Emporio della Compagnia, a ovest; lì si comprano merci e si assoldano coloni.</p></div>
-  ${table(['Merce', 'A cosa serve', 'Prezzo base'], GOODS.map(g => [`${swatch(GC[g])}<b>${GN[g]}</b>`, use[g], `<span class="num">${BASEP[g]}</span>`]))}
+  ${table(['Merce', 'A cosa serve', 'Prezzo base'], GOODS.map(g => [`${goodIcon(g)}<b>${GN[g]}</b>`, use[g], `<span class="num">${BASEP[g]}</span>`]))}
   ${note('Prezzi per 100 unità. Ogni vendita abbassa il prezzo di quella merce, ogni acquisto lo alza; tra un turno e l’altro i prezzi tornano piano al valore base.')}
   <h3>Decima e ricarico</h3>
   <p>Sulle vendite la Compagnia trattiene la <b>decima</b>, che cresce nel tempo. Sugli acquisti applica un <b>ricarico</b> che sale con i turni e con quanto comprate: ciò che producete nelle colonie non lo paga. Tutti i dettagli nel capitolo «La Compagnia delle Rotte».</p>`;
