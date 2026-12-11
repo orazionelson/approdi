@@ -9,7 +9,7 @@ import { ui, portShip, portShips } from './state';
 import { sceneHTML, resetLand, yardHTML, dockLevel } from './scene';
 import { manualHTML } from './manual';
 import { advisorHTML } from './advisor';
-import { buildingArt, artUrl } from '../render/art';
+import { buildingArt, artUrl, figureUrl } from '../render/art';
 import { wc } from '../render/camera';
 import { snapshotTerrain } from '../render/terrain';
 import { coursesFor, schoolLevel, LEVEL_NAME } from '../engine/school';
@@ -146,21 +146,27 @@ function marketHTML(ship: Unit) {
   if (S.indep) return `<div class="dlg narrow"><h1>Emporio chiuso</h1><p>Avete dichiarato l’autogoverno: la Compagnia non commercia più con voi. Assi, attrezzi e cavalli vanno prodotti nelle colonie.</p><div style="display:flex;justify-content:flex-end"><button class="btn" data-act="close">Chiudi</button></div></div>`;
   const tax = effTax(), full = holdsUsed(ship) >= holdsOf(ship);
   const c = cmp(), ban = recruitBanned();
-  let h = `<div class="dlg"><header><h1>Emporio della Compagnia</h1><span class="meta">Oro ${S.gold} · decima sulle vendite ${tax}% · ricarico sugli acquisti ${markup()}% · stive ${holdsUsed(ship)}/${holdsOf(ship)}</span><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
+  const hero = artUrl('luoghi/emporio');
+  const tag = (k: string, v: string, cls = '') => `<span class="htag ${cls}"><small>${k}</small><b>${v}</b></span>`;
+  let h = `<div class="dlg market"><header class="hero">${hero ? `<img class="hero-img" src="${hero}" alt="">` : ''}<div class="hero-txt"><h1>Emporio della Compagnia</h1>
+    <div class="htags">${tag('Oro', String(S.gold), 'gold')}${tag('Decima sulle vendite', tax + '%')}${tag('Ricarico sugli acquisti', markup() + '%', c.ten >= TEN_INSPECT ? 'neg' : '')}${tag('Stive', holdsUsed(ship) + ' / ' + holdsOf(ship))}</div></div>
+    <span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
   <p class="meta">Prezzi per 100 unità. Ogni vendita abbassa il prezzo di quella merce; i prezzi risalgono piano a ogni turno. Il ricarico della Compagnia sugli acquisti cresce col tempo e con quanto comprate: ciò che producete da voi non lo paga.</p>
   ${c.seize ? '<p class="warn">Sequestro in corso: alla prossima vendita la Compagnia trattiene metà del ricavato.</p>' : ''}
-  <div class="cols"><div style="min-width:0"><div class="tablewrap"><table class="store"><thead><tr><th>Merce</th><th>In nave</th><th>Vendi a</th><th>Compra a</th><th></th></tr></thead><tbody>`;
+  <div class="cols"><div style="min-width:0"><div class="ledger"><div class="ledger-head"><div><b>Listino</b><small>Una freccia indica un prezzo lontano dal solito: ↑ conviene vendere, ↓ conviene aspettare.</small></div></div><div class="tablewrap"><table class="store"><thead><tr><th>Merce</th><th>In nave</th><th>Vendi a</th><th>Compra a</th><th></th></tr></thead><tbody>`;
   for (const g of GOODS) {
-    const a = ship.cargo?.[g] || 0, trend = S.market[g] < BASEP[g] * .92 ? ' ↓' : S.market[g] > BASEP[g] * 1.08 ? ' ↑' : '';
-    h += `<tr><td>${sw(g)}${GN[g]}</td><td>${a}</td><td>${sellP(g)}${trend}</td><td>${buyP(g)}</td><td><button class="btn small" data-act="sell" data-g="${g}" ${a ? '' : 'disabled'}>Vendi</button> <button class="btn small" data-act="buy" data-g="${g}" ${S.gold >= buyP(g) / 10 && roomFor(ship, g) > 0 ? '' : 'disabled'}>Compra 100</button></td></tr>`;
+    const a = ship.cargo?.[g] || 0, up = S.market[g] > BASEP[g] * 1.08, down = S.market[g] < BASEP[g] * .92;
+    const trend = up ? ' <span class="trend up" title="Prezzo alto: buon momento per vendere">↑</span>' : down ? ' <span class="trend down" title="Prezzo basso: meglio aspettare a vendere">↓</span>' : '';
+    h += `<tr><td>${sw(g)}${GN[g]}</td><td>${a}</td><td>${sellP(g)}${trend}</td><td>${buyP(g)}</td><td><button class="btn small" data-act="sell" data-g="${g}" ${a ? '' : 'disabled'}>Vendi</button> <button class="btn small" data-act="buy" data-g="${g}" ${S.gold >= buyP(g) / 10 && roomFor(ship, g) > 0 ? '' : 'disabled'} title="Compra 100 unità">Compra</button></td></tr>`;
   }
-  h += `</tbody></table></div></div><div style="min-width:0"><div class="label">Recluta coloni</div><div class="buildlist">`;
+  h += `</tbody></table></div></div></div><div style="min-width:0"><div class="label">Recluta coloni</div>`;
   if (ban) h += `<p class="warn">La Compagnia ha sospeso le reclute fino al turno ${c.noRecruit}.</p>`;
-  h += `<div class="buildrow"><div><b>Colono</b><small>Lavora qualsiasi terreno o edificio</small></div><button class="btn small primary" data-act="recruit" data-s="" ${S.gold >= colonistPrice() && !full && !ban ? '' : 'disabled'}>${colonistPrice()} oro</button></div>`;
-  for (const k of HIRE_KEYS) {
-    const sk = SKILL[k];
-    h += `<div class="buildrow"><div><b>${sk.n} esperto</b><small>${skillDesc(k)}</small></div><button class="btn small" data-act="recruit" data-s="${k}" ${S.gold >= expertPrice() && !full && !ban ? '' : 'disabled'}>${expertPrice()} oro</button></div>`;
-  }
+  const rcard = (k: string | null, name: string, desc: string, price: number, primary = false) => {
+    const url = figureUrl(k ?? 'colono');
+    return `<div class="rcard">${url ? `<span class="pt lg" style="--ring:${k ? SKILL[k as keyof typeof SKILL].col : '#8a8172'}"><img src="${url}" alt="" draggable="false"></span>` : ''}<div><b>${name}</b><small>${desc}</small></div><button class="btn small ${primary ? 'primary' : ''}" data-act="recruit" data-s="${k ?? ''}" ${S.gold >= price && !full && !ban ? '' : 'disabled'}>${price} oro</button></div>`;
+  };
+  h += `<div class="recruits">${rcard(null, 'Colono', 'Lavora qualsiasi terreno o edificio', colonistPrice(), true)}`;
+  for (const k of HIRE_KEYS) h += rcard(k, SKILL[k].n + ' esperto', skillDesc(k), expertPrice());
   h += `</div>${full ? '<p class="neg">Stive piene: libera spazio per imbarcare altri coloni.</p>' : ''}<p class="meta">Ogni recluta alza il prezzo delle successive di 40 oro.</p></div></div></div>`;
   return h;
 }
@@ -217,11 +223,12 @@ function indepHTML() {
   ${why ? `<p class="neg">${esc(why)}</p>` : ''}
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Non ora</button><button class="btn primary" data-act="doindep" ${why ? 'disabled' : ''}>Dichiara l’autogoverno</button></div></div>`;
 }
+const img = (u: string | null) => u ? `<img class="rowimg" src="${u}" alt="">` : '';
 function companyHTML() {
-  if (S.indep) return `<div class="label">La Compagnia delle Rotte</div><div class="buildlist">${indepSection()}</div>`;
+  if (S.indep) return `<div class="dhead">${img(artUrl('navi/vascello'))}<b>La Compagnia delle Rotte</b></div><div class="buildlist">${indepSection()}</div>`;
   const c = cmp(), m = markupParts(), t = Math.round(c.ten);
   const cls = t >= TEN_RECRUIT ? 'neg' : t >= TEN_INSPECT ? 'warn' : 'pos';
-  let h = `<div class="label">La Compagnia delle Rotte</div><div class="buildlist"><div class="buildrow"><div style="flex:1">
+  let h = `<div class="dhead">${img(artUrl('luoghi/emporio'))}<b>La Compagnia delle Rotte</b></div><div class="buildlist"><div class="buildrow"><div style="flex:1">
     <small>Decima sulle vendite <b>${effTax()}%</b> · ricarico sugli acquisti <b>${markup()}%</b> (base ${m.base}, col tempo +${m.time}${m.dep ? `, dipendenza +${m.dep}` : ''}${m.ten ? `, tensione +${m.ten}` : ''})</small>
     <small>Rapporti <span class="${cls}">${tenLabel(t)}</span> · tensione ${t} / 100</small>
     <div class="goalbar"><i style="width:${t}%;background:${t >= TEN_RECRUIT ? 'var(--danger)' : t >= TEN_INSPECT ? 'var(--warn)' : 'var(--accent)'}"></i></div>
@@ -243,25 +250,26 @@ function taxHTML() {
   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="taxno" ${canProtest() ? '' : 'disabled'}>Rimostranza</button><button class="btn primary" data-act="taxok">Accetta</button></div></div>`;
 }
 function diploHTML() {
-  let h = `<div class="dlg"><header><h1>Diplomazia</h1><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
-  <div class="cols"><div style="min-width:0">${companyHTML()}<div class="label">Corsa alla Carta d’Autonomia</div><div class="buildlist">`;
-  h += `<div class="buildrow"><div style="flex:1"><b style="color:var(--accent)">${FACT.p.n}</b><small>${S.colonies.filter(o => o.own === 'p').length} colonie · autonomia ${S.auto} / ${GOAL}</small><div class="goalbar"><i style="width:${Math.min(100, S.auto / GOAL * 100)}%"></i></div></div></div>`;
+  const head = (img: string | null, title: string) => `<div class="dhead">${img ? `<img src="${img}" alt="">` : ''}<b>${title}</b></div>`;
+  let h = `<div class="dlg diplo"><header><h1>Diplomazia</h1><span class="spacer" style="flex:1"></span><button class="btn" data-act="close">Chiudi <kbd>Esc</kbd></button></header>
+  <div class="cols"><div style="min-width:0"><section class="dpanel">${companyHTML()}</section><section class="dpanel">${head(buildingArt('consiglio'), 'Corsa alla Carta d’Autonomia')}<div class="buildlist">`;
+  h += `<div class="buildrow faction" style="--fc:var(--accent)">${img(artUrl('luoghi/colonia_3'))}<div style="flex:1"><b style="color:var(--accent)">${FACT.p.n}</b><small>${S.colonies.filter(o => o.own === 'p').length} colonie · autonomia ${S.auto} / ${GOAL}</small><div class="goalbar"><i style="width:${Math.min(100, S.auto / GOAL * 100)}%"></i></div></div></div>`;
   for (const f of RIVALS) {
     const F = S.fac[f], cols = S.colonies.filter(o => o.own === f), known = S.colonies.some(o => o.orig === f && T(o.c, o.r).seen);
-    h += `<div class="buildrow"><div style="flex:1"><b style="color:${FACT[f].col}">${FACT[f].n}</b><small>${known ? cols.length + (cols.length === 1 ? ' colonia' : ' colonie') : 'Colonie non ancora avvistate'} · autonomia ${Math.floor(F.auto)} / ${GOAL}</small>
+    h += `<div class="buildrow faction" style="--fc:${FACT[f].col}">${img(artUrl(f === 'r1' ? 'luoghi/colonia_2' : 'luoghi/colonia_4'))}<div style="flex:1"><b style="color:${FACT[f].col}">${FACT[f].n}</b><small>${known ? cols.length + (cols.length === 1 ? ' colonia' : ' colonie') : 'Colonie non ancora avvistate'} · autonomia ${Math.floor(F.auto)} / ${GOAL}</small>
       <div class="goalbar"><i style="width:${Math.min(100, F.auto / GOAL * 100)}%;background:${FACT[f].col}"></i></div>
       <small>${F.war ? '<span class="neg">In guerra con voi</span>' : 'In pace'} · rapporti ${relLabel(F.rel)}</small></div>
       ${F.war ? `<button class="btn small" data-act="peace" data-f="${f}" ${S.gold >= PEACE_COST ? '' : 'disabled'}>Pace per ${PEACE_COST} oro</button>` : `<button class="btn small" data-act="war" data-f="${f}">Dichiara guerra</button>`}</div>`;
   }
-  h += `</div><p class="meta">I rapporti peggiorano quando le vostre colonie sorgono vicino alle loro. Sotto la soglia «ostili» vi dichiarano guerra e mandano milizie contro le colonie più vicine.</p></div>
-  <div style="min-width:0"><div class="label">Villaggi del Popolo delle Maree</div><div class="buildlist">`;
+  h += `</div><p class="meta">I rapporti peggiorano quando le vostre colonie sorgono vicino alle loro. Sotto la soglia «ostili» vi dichiarano guerra e mandano milizie contro le colonie più vicine.</p></section></div>
+  <div style="min-width:0"><section class="dpanel">${head(artUrl('luoghi/villaggio_1'), 'Villaggi del Popolo delle Maree')}<div class="buildlist">`;
   const vs = S.villages.filter(v => T(v.c, v.r).seen);
   if (!vs.length) h += `<p class="meta">Nessun villaggio avvistato.</p>`;
-  for (const v of vs) {
+  for (const [i, v] of vs.entries()) {
     const m = mood(v.ten.p);
-    h += `<div class="buildrow"><div><b>${esc(v.name)}</b><small>${v.visited ? `<span class="${m[2]}">${m[1]}</span> · tensione ${Math.round(v.ten.p)}` : 'Mai visitato: l’umore è sconosciuto'}</small></div>
+    h += `<div class="buildrow village">${img(artUrl('luoghi/villaggio_' + (1 + i % 3)))}<div style="flex:1"><b>${esc(v.name)}</b><small>${v.visited ? `<span class="mood ${m[2]}">${m[1]}</span> tensione ${Math.round(v.ten.p)}${v.mission ? ' · missione' : ''}` : 'Mai visitato: l’umore è sconosciuto'}</small></div>
     ${v.visited ? `<button class="btn small" data-act="gift" data-v="${esc(v.name)}" ${S.gold >= 100 && v.ten.p > 0 ? '' : 'disabled'}>Doni (100 oro)</button>` : ''}</div>`;
   }
-  h += `</div><p class="meta">Oltre la soglia «Irritati» i villaggi mandano guerrieri contro la colonia più vicina. Un dono abbassa la tensione di 25.</p></div></div></div>`;
+  h += `</div><p class="meta">Oltre la soglia «Irritati» i villaggi mandano guerrieri contro la colonia più vicina. Un dono abbassa la tensione di 25.</p></section></div></div></div>`;
   return h;
 }

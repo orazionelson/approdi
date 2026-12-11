@@ -15,7 +15,7 @@ import { goodIcon } from './icons';
 
 /** Lotti della piazza: posizione della base in percentuale sull'immagine della piazza. */
 const PLOTS: [BuildingKey, number, number][] = [
-  ['consiglio', 30, 24], ['scuola', 70, 24],
+  ['consiglio', 30, 30], ['scuola', 70, 30],
   ['falegnameria', 13, 50], ['fucina', 34, 54], ['tessitoria', 66, 54], ['magazzino', 87, 50],
   ['scuderia', 14, 82], ['officine', 38, 88], ['molo', 62, 88], ['palizzata', 86, 82],
 ];
@@ -87,15 +87,25 @@ function landHTML(col: Colony) {
 function townHTML(col: Colony) {
   const r = calcColony(col), piazza = artUrl('scena/piazza');
   let h = `<section class="sc-town"><div class="sc-plaza" style="${piazza ? `background-image:url(${piazza})` : ''}"><div class="sc-label">Paese</div>`;
-  for (const [k, x, y] of PLOTS.slice().sort((a, b) => a[2] - b[2])) {
+  // due strati: prima le illustrazioni (le più vicine davanti), poi tutte le scritte sopra,
+  // così un edificio in primo piano non copre il nome o i lavoratori di quello dietro
+  const order = PLOTS.slice().sort((a, b) => a[2] - b[2]);
+  const actOf = (k: BuildingKey) => col.b[k] && BLD[k].work && ui.picked ? `data-act="bld" data-b="${k}"` : `data-act="plot" data-b="${k}"`;
+  for (const [k, x, y] of order) {
     const B = BLD[k], built = !!col.b[k], img = plotImg(col, k), open = ui.plot === k;
     const ws = built && B.work ? bldWorkers(col, k) : [];
     const target = built && B.work && ui.picked ? 'target' : '';
-    const act = built && B.work && ui.picked ? `data-act="bld" data-b="${k}"` : `data-act="plot" data-b="${k}"`;
-    h += `<div class="plot ${built ? 'built' : 'empty'} ${target} ${open ? 'open' : ''}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" ${act} tabindex="0" title="${esc(plotName(col, k))}">`;
+    h += `<div class="plot ${built ? 'built' : 'empty'} ${target} ${open ? 'open' : ''}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" ${actOf(k)} tabindex="0" title="${esc(plotName(col, k))}">`;
     if (built && img) h += `<span class="pimgw"><img class="pimg" src="${img}" alt="" draggable="false">${SMOKE[k] && ws.length ? `<span class="smoke" style="left:${SMOKE[k]![0]}%;top:${SMOKE[k]![1]}%"><i></i><i></i><i></i></span>` : ''}</span>`;
     else if (built) h += `<span class="pph">${esc(plotName(col, k))}</span>`;
-    else h += `<span class="pstake"></span><span class="ptag">${esc(B.n)}${!buildBlock(col, k) ? ' · si può costruire' : ''}</span>`;
+    else h += `<span class="pstake"></span>`;
+    h += '</div>';
+  }
+  for (const [k, x, y] of order) {
+    const B = BLD[k], built = !!col.b[k];
+    const ws = built && B.work ? bldWorkers(col, k) : [];
+    h += `<div class="plabel ${built ? 'built' : 'empty'}" style="left:${x}%;top:${y}%" ${actOf(k)}>`;
+    if (!built) h += `<span class="ptag">${esc(B.n)}${!buildBlock(col, k) ? ' · si può costruire' : ''}</span>`;
     if (built) h += `<span class="pname">${esc(plotName(col, k))}</span>`;
     if (ws.length || (built && B.work)) {
       h += `<span class="pworkers">${ws.map(u => fig(u, 'small')).join('')}${'<span class="pslot"></span>'.repeat(Math.max(0, 3 - ws.length))}</span>`;
@@ -251,12 +261,12 @@ export function initSceneDrag() {
     d.ghost?.remove();
     // il clic nativo che segue il rilascio non deve scegliere o aprire nulla
     const blockNext = () => { suppressClick = true; setTimeout(() => suppressClick = false, 350); };
-    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.hx.ok, .plot.built, .ship, .outside');
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.hx.ok, .plot.built, .plabel.built, .ship, .outside');
     if (!el) { blockNext(); return; }
     ui.picked = d.id;
     // la destinazione riceve lo stesso comando di un tocco dopo aver scelto il colono
     if (el.classList.contains('hx')) { el.dataset.act = 'tile'; }
-    else if (el.classList.contains('plot')) { if (!BLD[el.dataset.b as BuildingKey].work) { ui.picked = null; blockNext(); return; } el.dataset.act = 'bld'; }
+    else if (el.classList.contains('plot') || el.classList.contains('plabel')) { if (!BLD[el.dataset.b as BuildingKey].work) { ui.picked = null; blockNext(); return; } el.dataset.act = 'bld'; }
     else if (el.classList.contains('ship')) { el.dataset.act = 'boardp'; el.dataset.id = el.dataset.ship; }
     else el.dataset.act = 'leave';
     el.click();
