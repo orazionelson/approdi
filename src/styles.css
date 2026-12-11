@@ -432,3 +432,57 @@ table.store td:first-child{text-align:left;font-family:var(--f-body);font-size:1
 .mood.neg{background:rgba(168,55,43,.16);color:var(--danger)}
 .mood:not(.pos):not(.warn):not(.neg){background:rgba(120,90,40,.14);color:var(--ink)}
 @media (max-width:760px){.hero-img{width:80px;height:60px}.recruits{grid-template-columns:1fr}}
+
+/* ======================= BARRE, PULSANTI, PANNELLO, GIORNALE ======================= */
+:root{--brass-line:#b8892f;--brass-hi:#e6c27a;--lacquer1:#2a8a7c;--lacquer2:#17594f;--wood:#3b2a1b}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--brass-line:#8f6a26;--brass-hi:#c9a050;--lacquer1:#4bb2a2;--lacquer2:#2e8274;--wood:#120d08}}
+:root[data-theme="dark"]{--brass-line:#8f6a26;--brass-hi:#c9a050;--lacquer1:#4bb2a2;--lacquer2:#2e8274;--wood:#120d08}
+.gl{width:18px;height:18px;flex:none}
+/* barre in alto: pergamena con filo d'ottone */
+.bar{background:linear-gradient(175deg,var(--parch1),var(--parch2));border:1px solid var(--brass-line);box-shadow:var(--shadow),inset 0 0 0 2px color-mix(in srgb,var(--parch1) 70%,transparent),inset 0 0 0 3px color-mix(in srgb,var(--brass-line) 35%,transparent)}
+.brand{display:inline-flex;align-items:center;gap:8px;color:var(--accent)}
+.brand .gl.rosa{width:24px;height:24px;color:var(--brass)}
+.stat{flex-direction:row;align-items:center;gap:7px;padding-left:12px;border-left:1px solid color-mix(in srgb,var(--brass-line) 40%,transparent)}
+.stat:first-child{border-left:0;padding-left:0}
+.stat>span{display:flex;flex-direction:column;line-height:1.05}
+.stat .st-ic{width:20px;height:20px;color:var(--brass)}
+.stat b.gold{color:var(--brass)}
+#stats{gap:12px}
+.prog{background:color-mix(in srgb,var(--brass-line) 22%,transparent)}
+.prog i{background:linear-gradient(90deg,var(--lacquer2),var(--lacquer1))}
+/* pulsanti in rilievo */
+.btn{background:linear-gradient(180deg,var(--parch1),var(--parch2));border:1px solid var(--parch-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 1px 0 rgba(90,60,20,.18);color:var(--ink);transition:transform .08s,box-shadow .12s,filter .12s}
+.btn:hover:not(:disabled){background:linear-gradient(180deg,var(--parch1),color-mix(in srgb,var(--parch2) 80%,var(--brass-hi)));border-color:var(--brass-line)}
+.btn:active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 2px 3px rgba(90,60,20,.25)}
+.btn .gl{color:var(--brass)}
+.btn.primary{background:linear-gradient(180deg,var(--lacquer1),var(--lacquer2));border-color:var(--brass-line);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,220,150,.18),0 2px 4px rgba(0,0,0,.18)}
+.btn.primary:hover:not(:disabled){filter:brightness(1.08);background:linear-gradient(180deg,var(--lacquer1),var(--lacquer2))}
+.btn.primary .gl{color:var(--brass-hi)}
+.btn.primary kbd{color:#fff;border-color:rgba(255,255,255,.55);background:rgba(0,0,0,.12)}
+.btn:disabled{filter:saturate(.4)}
+kbd{background:linear-gradient(180deg,var(--parch1),var(--parch2));border-color:var(--parch-line);border-bottom-width:2px;color:var(--ink);opacity:.85}
+/* menu */
+#menu{background:linear-gradient(175deg,var(--parch1),var(--parch2));border-color:var(--brass-line)}
+#menu button{display:flex;align-items:center;gap:10px;color:var(--ink)}
+#menu button .gl{color:var(--brass)}
+#menu button:hover{background:color-mix(in srgb,var(--brass-hi) 22%,transparent)}
+/* pannello laterale */
+#panel{background:linear-gradient(175deg,var(--parch1),var(--parch2));border-color:var(--brass-line);box-shadow:var(--shadow),inset 0 0 0 2px color-mix(in srgb,var(--parch1) 70%,transparent),inset 0 0 0 3px color-mix(in srgb,var(--brass-line) 30%,transparent)}
+#panel h2{padding-bottom:6px;margin-bottom:4px;background:linear-gradient(90deg,var(--brass-line),transparent) bottom left/100% 1px no-repeat}
+#panel .hint{background:color-mix(in srgb,var(--panel) 55%,transparent);border-left:3px solid var(--brass-line)}
+#panel .chip{background:color-mix(in srgb,var(--panel) 60%,transparent);border-color:var(--parch-line)}
+#panel .tip{background:color-mix(in srgb,var(--panel) 55%,transparent);border-color:var(--parch-line)}
+#panel .tip:not(.hot){border-left-color:var(--brass-line)}
+/* giornale di bordo */
+#log{background:linear-gradient(175deg,var(--parch1),var(--parch2));border-color:var(--brass-line)}
+#log .loghead{position:sticky;top:-8px;display:flex;align-items:center;gap:6px;margin:-8px -12px 4px;padding:6px 12px 5px;background:linear-gradient(175deg,var(--parch1),var(--parch2));border-bottom:1px solid var(--parch-line);font-family:var(--f-display);font-weight:800;letter-spacing:.06em;font-size:12px;color:var(--brass);text-transform:uppercase}
+#log .loghead .gl{width:16px;height:16px}
+#log div[data-c]:hover{color:var(--accent);background:color-mix(in srgb,var(--brass-hi) 15%,transparent)}
+/* avvisi: legno scuro con filo d'ottone */
+#toast{background:linear-gradient(180deg,#4a3522,var(--wood));color:#f6ead0;border:1px solid var(--brass-line)}
+@media (max-width:560px){#bNext .bl,#bAdv .bl,#bDip .bl,#bMenu .bl{display:none}#top .btn{padding:7px 9px}.stat .st-ic{display:none}}
+/* barra su una riga: sugli schermi medi «Prossima» e «Menu» restano solo icona */
+#stats{gap:10px}
+.stat{padding-left:10px;gap:6px}
+@media (max-width:1560px){#bNext .bl,#bMenu .bl{display:none}}
+@media (max-width:720px){#log{top:calc(env(safe-area-inset-top,0px) + 128px)}#log .loghead{display:none}}

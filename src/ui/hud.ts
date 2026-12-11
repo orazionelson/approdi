@@ -19,6 +19,7 @@ import { renderModal } from './modals';
 import { personArtUrl, shipArtUrl } from '../render/art';
 import { tipsBox, advise, urgentCount } from './advisor';
 import { goodIcon } from './icons';
+import { glyph } from './glyphs';
 import { play } from '../audio/sound';
 
 export const $ = (id: string) => document.getElementById(id)!;
@@ -61,19 +62,20 @@ export function refresh() { renderTop(); renderPanel(); renderAdvisorBadge(); if
 function renderAdvisorBadge() {
   const b = document.getElementById('bAdv'); if (!b || !S) return;
   const n = urgentCount(advise());
-  b.innerHTML = 'Consigliere' + (n ? ` <span class="badge">${n}</span>` : '');
+  b.innerHTML = glyph('lanterna') + '<span class="bl">Consigliere</span>' + (n ? ` <span class="badge">${n}</span>` : '');
   b.title = n ? n + (n === 1 ? ' consiglio urgente' : ' consigli urgenti') : 'Il Consigliere: le mosse utili adesso (tasto C)';
 }
 
 export function renderTop() {
   const pct = Math.min(100, S.auto / GOAL * 100), lead = Math.floor(Math.max(...RIVALS.map(f => S.fac[f].auto)));
-  $('stats').innerHTML = `<div class="stat"><small>Turno</small><b>${S.turn}</b></div>
-  <div class="stat"><small>Oro</small><b style="color:var(--brass)">${S.gold}</b></div>
-  <div class="stat"><small>Autonomia</small><b>${S.auto} / ${GOAL}</b><div class="prog"><i style="width:${pct}%"></i></div></div>
-  ${S.indep ? `<div class="stat hide-s" title="Guerra d’autogoverno"><small>Spedizione</small><b class="neg">ondata ${S.indep.sent}/${S.indep.waves} · ${S.units.filter(u => u.own === 'c' && u.armed).length} soldati</b></div>`
-    : `<div class="stat hide-s"><small>Decima</small><b>${effTax()}%</b></div>
-  <div class="stat hide-s" title="Ricarico della Compagnia sugli acquisti all’Emporio"><small>Ricarico</small><b class="${cmp().ten >= TEN_INSPECT ? 'neg' : ''}">${markup()}%</b></div>`}
-  <div class="stat hide-s"><small>Rivale in testa</small><b>${lead} / ${GOAL}</b></div>`;
+  const st = (icon: string, label: string, value: string, cls = '', title = '') => `<div class="stat ${cls}" ${title ? `title="${title}"` : ''}>${glyph(icon, 'st-ic')}<span><small>${label}</small>${value}</span></div>`;
+  $('stats').innerHTML = st('clessidra', 'Turno', `<b>${S.turn}</b>`)
+    + st('moneta', 'Oro', `<b class="gold">${S.gold}</b>`)
+    + st('sigillo', 'Autonomia', `<b>${S.auto} / ${GOAL}</b><div class="prog"><i style="width:${pct}%"></i></div>`)
+    + (S.indep ? st('spade', 'Spedizione', `<b class="neg">ondata ${S.indep.sent}/${S.indep.waves} · ${S.units.filter(u => u.own === 'c' && u.armed).length} soldati</b>`, 'hide-s', 'Guerra d’autogoverno')
+      : st('bilancia', 'Decima', `<b>${effTax()}%</b>`, 'hide-s', 'Decima della Compagnia sulle vendite all’Emporio')
+        + st('cartellino', 'Ricarico', `<b class="${cmp().ten >= TEN_INSPECT ? 'neg' : ''}">${markup()}%</b>`, 'hide-s', 'Ricarico della Compagnia sugli acquisti all’Emporio'))
+    + st('bandiera', 'Rivale in testa', `<b>${lead} / ${GOAL}</b>`, 'hide-s');
 }
 
 function unitPanel(su: NonNullable<ReturnType<typeof selUnit>>) {
@@ -196,6 +198,6 @@ export function renderPanel() {
 }
 export function renderLog() {
   const L = $('log'); if (!S) return;
-  L.innerHTML = S.log.slice(-30).map(e => `<div ${e.c != null ? `data-c="${e.c}" data-r="${e.r}"` : ''}><span class="t">T${e.t}</span>${esc(e.m)}</div>`).join('');
+  L.innerHTML = `<div class="loghead">${glyph('libroAperto')}Giornale di bordo</div>` + S.log.slice(-30).map(e => `<div ${e.c != null ? `data-c="${e.c}" data-r="${e.r}"` : ''}><span class="t">T${e.t}</span>${esc(e.m)}</div>`).join('');
   L.scrollTop = L.scrollHeight;
 }
