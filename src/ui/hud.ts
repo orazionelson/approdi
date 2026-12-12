@@ -76,6 +76,20 @@ export function renderTop() {
       : st('bilancia', 'Decima', `<b>${effTax()}%</b>`, 'hide-s', 'Decima della Compagnia sulle vendite all’Emporio')
         + st('cartellino', 'Ricarico', `<b class="${cmp().ten >= TEN_INSPECT ? 'neg' : ''}">${markup()}%</b>`, 'hide-s', 'Ricarico della Compagnia sugli acquisti all’Emporio'))
     + st('bandiera', 'Rivale in testa', `<b>${lead} / ${GOAL}</b>`, 'hide-s');
+  fitTop();
+}
+
+/* Tiene la barra in alto su una riga: se va a capo toglie, un gradino alla volta,
+   il nome del gioco, le scritte dei pulsanti e le icone delle cifre. Sul telefono va a capo per scelta. */
+const FIT = ['fit1', 'fit2', 'fit3', 'fit4'];
+export function fitTop() {
+  const top = document.getElementById('top');
+  if (!top) return;
+  top.classList.remove(...FIT);
+  if (window.innerWidth <= 720) return;
+  const bars = [...top.children].filter(e => e.classList.contains('bar')) as HTMLElement[];
+  const wrapped = () => bars.some(b => b.offsetTop > bars[0].offsetTop + 4);
+  for (const f of FIT) { if (!wrapped()) break; top.classList.add(f); }
 }
 
 function unitPanel(su: NonNullable<ReturnType<typeof selUnit>>) {

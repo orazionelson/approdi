@@ -6,7 +6,7 @@ import { initTerrain, resizeTerrain, drawTerrain, glOn, reduceMotion, seaMoving 
 import { initOverlay, resizeOverlay, render } from './render/renderer';
 import { flags, clampCam, wc } from './render/camera';
 import { stepAnims, busy, queueMove, startRise, startSite, dust, floatText, flash, burst, burn, lunge } from './render/anim';
-import { refresh, renderLog, $ } from './ui/hud';
+import { refresh, renderLog, $, fitTop } from './ui/hud';
 import { openModal } from './ui/modals';
 import { initActions, load, startNewGame, founded, onAttackPrompt } from './ui/actions';
 import { initInput } from './ui/input';
@@ -25,7 +25,8 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   resizeOverlay(dpr); resizeTerrain(dpr); clampCam(); flags.dirty = true;
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { resize(); fitTop(); });
+document.fonts?.ready.then(fitTop);
 resize();
 
 // eventi del motore → animazioni e interfaccia

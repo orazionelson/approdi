@@ -1,5 +1,7 @@
 /* Base: valori che la pagina pubblicata riceverebbe dallo scheletro, ripetuti per la versione autonoma */
 body{margin:0}
+/* la pagina pubblicata aggiunge img{max-width:100%}: schiaccerebbe i ritratti ritagliati */
+img{max-width:none}
 [hidden]{display:none!important}
 
 /* Layout: carta nautica a esagoni a tutto schermo, con strumenti di bordo come pannelli fluttuanti */
@@ -485,6 +487,14 @@ kbd{background:linear-gradient(180deg,var(--parch1),var(--parch2));border-color:
 #stats{gap:10px}
 .stat{padding-left:10px;gap:6px}
 @media (max-width:1560px){#bNext .bl,#bMenu .bl{display:none}}
+/* se la barra va comunque a capo, fitTop() aggiunge questi gradini uno alla volta */
+#top.fit1 .brand{font-size:0;gap:0}
+#top.fit2 #bAdv .bl,#top.fit2 #bDip .bl{display:none}
+#top.fit3 .stat .st-ic{display:none}
+#top.fit4 #stats{gap:8px;padding-left:10px;padding-right:10px}
+#top.fit4 .stat{padding-left:8px}
+#top.fit4 .stat small{letter-spacing:.02em}
+#top.fit4 .prog{width:60px}
 @media (max-width:720px){#log{top:calc(env(safe-area-inset-top,0px) + 128px)}#log .loghead{display:none}}
 
 /* ======================= BANCHINA DELLA SCENA ======================= */
