@@ -156,6 +156,20 @@ describe.skipIf(!process.env.E2E)('interfaccia nel browser', () => {
     expect(errors).toEqual([]);
   }, 120000);
 
+  it('zoom: i pulsanti + e − ingrandiscono e rimpiccioliscono la mappa e si spengono al limite', async () => {
+    const { page, errors } = await open(saveColony().save);
+    const step = () => page.evaluate(() => { const a = window.__approdi.screenOf(10, 10), b = window.__approdi.screenOf(11, 10); return b[0] - a[0]; });
+    const w0 = await step();
+    await page.click('#bZin');
+    expect(await step()).toBeGreaterThan(w0 * 1.2);
+    await page.click('#bZout'); await page.click('#bZout');
+    expect(await step()).toBeLessThan(w0);
+    for (let i = 0; i < 12 && !(await page.locator('#bZin').isDisabled()); i++) await page.click('#bZin');
+    expect(await page.locator('#bZin').isDisabled()).toBe(true);
+    expect(await page.locator('#bZout').isDisabled()).toBe(false);
+    expect(errors).toEqual([]);
+  }, 120000);
+
   it('salvataggio e caricamento dal menu', async () => {
     const { page, errors } = await open(saveColony().save);
     for (let i = 0; i < 3; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(60); }

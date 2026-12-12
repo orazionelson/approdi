@@ -122,12 +122,12 @@ function frame(t: number) {
   const sitesOnScreen = !!S && S.units.some(u => u.task);
   const animating = busy() || (sitesOnScreen && !reduceMotion);
   if (glOn() && S && (flags.dirty || (seaMoving() && t - lastGL > 33))) { drawTerrain(t); lastGL = t; }
-  if (flags.dirty || animating) render(t);
+  if (flags.dirty || animating) { render(t); syncZoom(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // per i test automatici
-import { endTurnUI } from './ui/actions';
+import { endTurnUI, syncZoom } from './ui/actions';
 import { startFounding } from './engine/colony';
 import { findPath, advance } from './engine/movement';
 import { newGame } from './engine/game';

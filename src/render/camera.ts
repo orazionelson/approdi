@@ -34,8 +34,9 @@ export function ensureVisible(c: number, r: number) {
   const [x, y] = sc(c, r);
   if (x < 60 || y < 90 || x > view.w - 360 || y > view.h - 180) centerOn(c, r);
 }
+export const ZOOM_MIN = .4, ZOOM_MAX = 2.4;
 export function zoomAt(sx: number, sy: number, z: number) {
-  z = Math.max(.4, Math.min(2.4, z));
+  z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
   const wx = sx / cam.z + cam.x, wy = sy / cam.z + cam.y;
   cam.z = z; cam.x = wx - sx / z; cam.y = wy - sy / z;
   clampCam(); flags.dirty = true;

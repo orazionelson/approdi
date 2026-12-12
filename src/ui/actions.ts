@@ -8,7 +8,7 @@ import { startFounding, cancelFounding, joinColony, assignJob, setJobGood, leave
 import { declareWar, makePeace, giftVillage, foreignAt, navalTarget, posOf, ownerOf, resolveAttack, type Foreign } from '../engine/combat';
 import { sell, buy, recruit } from '../engine/market';
 import { updateVis } from '../engine/state';
-import { cam, centerOn, ensureVisible, flags, pickHex, zoomAt, view } from '../render/camera';
+import { cam, centerOn, ensureVisible, flags, pickHex, zoomAt, view, ZOOM_MIN, ZOOM_MAX } from '../render/camera';
 import { inb } from '../engine/hex';
 import { setCourse } from '../engine/school';
 import { animateScene } from './scene';
@@ -241,6 +241,9 @@ export function initActions() {
     else if (e.key === '+' || e.key === '=') zoomAt(view.w / 2, view.h / 2, cam.z * 1.2);
     else if (e.key === '-') zoomAt(view.w / 2, view.h / 2, cam.z / 1.2);
   });
+  // pulsanti dello zoom: avvicinano o allontanano attorno al centro dello schermo, come i tasti + e −
+  $('bZin').onclick = () => { zoomAt(view.w / 2, view.h / 2, cam.z * 1.25); syncZoom(); };
+  $('bZout').onclick = () => { zoomAt(view.w / 2, view.h / 2, cam.z / 1.25); syncZoom(); };
   $('modal').addEventListener('click', e => { if (e.target === $('modal')) { closeModal(); refresh(); } });
   $('bEnd').onclick = () => endTurnUI();
   $('bNext').onclick = () => { selectNext(false); refresh(); };
@@ -271,3 +274,12 @@ export function initActions() {
   document.addEventListener('pointerdown', e => { if (!(e.target as HTMLElement).closest('.menuwrap')) closeMenu(); });
 }
 export function closeMenu() { $('menu').hidden = true; $('bMenu').setAttribute('aria-expanded', 'false'); }
+
+/** Spegne «+» o «−» quando lo zoom è al limite (chiamata a ogni ridisegno della mappa). */
+let lastZ = 0;
+export function syncZoom() {
+  if (cam.z === lastZ) return;
+  lastZ = cam.z;
+  ($('bZin') as HTMLButtonElement).disabled = cam.z >= ZOOM_MAX - 1e-3;
+  ($('bZout') as HTMLButtonElement).disabled = cam.z <= ZOOM_MIN + 1e-3;
+}

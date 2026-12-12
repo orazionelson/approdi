@@ -253,7 +253,7 @@ function comandi() {
     ['<kbd>S</kbd>', 'Riposa: l’unità salta il turno'], ['<kbd>C</kbd>', 'Il Consigliere: le mosse utili adesso'], ['<kbd>D</kbd>', 'Diplomazia'], ['<kbd>+</kbd> <kbd>−</kbd>', 'Zoom'], ['<kbd>Esc</kbd>', 'Chiudi la finestra o deseleziona'],
   ])}
   <h3>Mappa</h3>
-  <p>Tocca un’unità per selezionarla, poi una casella per mandarla lì. Trascina per spostare la carta; pizzica o usa la rotella per lo zoom. I messaggi del registro con una posizione si toccano per andare sul posto.</p>
+  <p>Tocca un’unità per selezionarla, poi una casella per mandarla lì. Trascina per spostare la carta; pizzica, usa la rotella o i pulsanti <b>+</b> e <b>−</b> in basso a destra per lo zoom. I messaggi del registro con una posizione si toccano per andare sul posto.</p>
   <h3>Colonia</h3>
   <p>Trascina i coloni sui campi, negli edifici, sulla nave o «fuori dalle mura». In alternativa: tocca il colono, poi la destinazione.</p>
   <h3>Impostazioni</h3>
