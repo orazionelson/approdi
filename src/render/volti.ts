@@ -1,0 +1,28 @@
+// File generato da scripts/volti.mjs (npm run volti): non modificarlo a mano.
+// Per ogni personaggio: [centro orizzontale della testa, cima della testa] in pixel della tela 256×256.
+export const VOLTI: Record<string, [number, number]> = {
+  'personaggi/agricoltore': [151, 36],
+  'personaggi/agronomo': [129, 36],
+  'personaggi/boscaiolo': [142, 36],
+  'personaggi/capitano': [128, 36],
+  'personaggi/cavaliere': [135, 36],
+  'personaggi/cavaliere_armato': [137, 36],
+  'personaggi/cavaliere_armato_maschera': [125, 61],
+  'personaggi/colono': [154, 36],
+  'personaggi/esploratore': [126, 36],
+  'personaggi/fabbro': [135, 36],
+  'personaggi/falegname': [136, 36],
+  'personaggi/guerriero': [145, 36],
+  'personaggi/maestro_ascia': [131, 36],
+  'personaggi/mastro_fabbro': [134, 36],
+  'personaggi/milizia': [129, 36],
+  'personaggi/milizia_maschera': [119, 72],
+  'personaggi/minatore': [147, 36],
+  'personaggi/missionario': [131, 36],
+  'personaggi/oratore': [131, 36],
+  'personaggi/pescatore': [151, 36],
+  'personaggi/pilota': [131, 36],
+  'personaggi/raccoglitore': [135, 36],
+  'personaggi/tessitore': [123, 36],
+  'personaggi/veterano': [127, 38],
+};

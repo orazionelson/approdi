@@ -5,6 +5,7 @@ import { FACT } from '../engine/data';
 import { colWorkers, shipKind, type Unit, type Colony, type Village } from '../engine/state';
 import { faceOf, isMoving, clamp01, ease } from './anim';
 import { reduceMotion } from './terrain';
+import { VOLTI } from './volti';
 
 // Vite include nella build ogni immagine (PNG o WebP) delle cartelle personaggi, navi e luoghi.
 const urls = import.meta.glob(['/art/{personaggi,navi,luoghi,edifici,scena}/*.{png,webp}'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -29,6 +30,9 @@ export function personArtUrl(u: Unit): string | null {
   return figureUrl(u.type === 'guerriero' ? 'guerriero' : u.armed ? 'milizia' : (u.skill ?? 'colono'), u.id);
 }
 export const artUrl = (key: string) => keyUrl.get(key) ?? null;
+const urlKey = new Map([...keyUrl].map(([k, u]) => [u, k]));
+/** Dove sta la testa nell'illustrazione di una figura: [centro orizzontale, cima] sulla tela 256×256. */
+export const figureFace = (url: string): [number, number] => VOLTI[urlKey.get(url) ?? ''] ?? [128, 36];
 /** Illustrazione della nave: quella del suo tipo, o il veliero finché manca. */
 export const shipArtUrl = (u: Unit) => artUrl('navi/' + shipKind(u)) ?? artUrl('navi/veliero');
 let ctx: CanvasRenderingContext2D;

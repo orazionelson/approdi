@@ -13,7 +13,7 @@ import { buildingArt, artUrl, figureUrl } from '../render/art';
 import { wc } from '../render/camera';
 import { snapshotTerrain } from '../render/terrain';
 import { coursesFor, schoolLevel, LEVEL_NAME } from '../engine/school';
-import { $, esc, sw, yieldsText, skillDesc, portrait } from './hud';
+import { $, esc, sw, yieldsText, skillDesc, portrait, portraitOf } from './hud';
 
 export function openModal(kind: NonNullable<typeof ui.modal>, arg: number | string | null = null) {
   ui.modal = kind; ui.modalArg = arg; ui.picked = null; ui.plot = null;
@@ -163,7 +163,7 @@ function marketHTML(ship: Unit) {
   if (ban) h += `<p class="warn">La Compagnia ha sospeso le reclute fino al turno ${c.noRecruit}.</p>`;
   const rcard = (k: string | null, name: string, desc: string, price: number, primary = false) => {
     const url = figureUrl(k ?? 'colono');
-    return `<div class="rcard">${url ? `<span class="pt lg" style="--ring:${k ? SKILL[k as keyof typeof SKILL].col : '#8a8172'}"><img src="${url}" alt="" draggable="false"></span>` : ''}<div><b>${name}</b><small>${desc}</small></div><button class="btn small ${primary ? 'primary' : ''}" data-act="recruit" data-s="${k ?? ''}" ${S.gold >= price && !full && !ban ? '' : 'disabled'}>${price} oro</button></div>`;
+    return `<div class="rcard">${url ? portraitOf(url, k ? SKILL[k as keyof typeof SKILL].col : '#8a8172', 'lg') : ''}<div><b>${name}</b><small>${desc}</small></div><button class="btn small ${primary ? 'primary' : ''}" data-act="recruit" data-s="${k ?? ''}" ${S.gold >= price && !full && !ban ? '' : 'disabled'}>${price} oro</button></div>`;
   };
   h += `<div class="recruits">${rcard(null, 'Colono', 'Lavora qualsiasi terreno o edificio', colonistPrice(), true)}`;
   for (const k of HIRE_KEYS) h += rcard(k, SKILL[k].n + ' esperto', skillDesc(k), expertPrice());

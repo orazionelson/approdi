@@ -43,6 +43,8 @@ Le immagini dei generatori (per esempio i JPEG di Gemini con sfondo bianco) non 
 Lo strumento toglie lo sfondo uniforme con bordi morbidi, ritaglia, scala e posa ogni soggetto sul suo punto di appoggio,
 e salva gli sprite in WebP con trasparenza nelle cartelle giuste (circa un sesto del peso dei PNG).
 Gli originali restano in `art/originali/`: quando lo strumento migliora, `npm run sprite` rigenera tutto. `art/anteprima.png` mostra il risultato su fondo scuro con il punto di appoggio in rosso.
+
+Dopo aver aggiunto o cambiato un personaggio, lancia anche `npm run volti`: trova la testa di ogni figura e aggiorna `src/render/volti.ts`, così i ritratti tondi restano centrati sul volto.
 Sfondo consigliato: bianco per i personaggi, verde acceso (#00B140) per nave ed edifici, così bandiere e vele bianche restano.
 La palizzata si può dare come un unico recinto completo (`palizzata.jpg`): lo strumento lo divide da solo in
 `palizzata_retro` e `palizzata_fronte`, scartando il terreno.

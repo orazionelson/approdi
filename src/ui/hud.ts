@@ -16,7 +16,7 @@ import { TEN_INSPECT } from '../engine/company';
 import { flags } from '../render/camera';
 import { ui, selUnit } from './state';
 import { renderModal } from './modals';
-import { personArtUrl, shipArtUrl } from '../render/art';
+import { personArtUrl, shipArtUrl, figureFace } from '../render/art';
 import { tipsBox, advise, urgentCount } from './advisor';
 import { goodIcon } from './icons';
 import { glyph } from './glyphs';
@@ -48,7 +48,13 @@ export const dotColor = (skill: string | null, fallback = '#3a3a3a') => skill ? 
 export function portrait(u: Unit) {
   const url = u.type === 'nave' ? shipArtUrl(u) : personArtUrl(u);
   if (!url) return `<span class="dot" style="border-color:${u.type === 'nave' ? '#7a4b2a' : dotColor(u.skill)}"></span>`;
-  return `<span class="pt ${u.type === 'nave' ? 'ship' : ''}" style="--ring:${u.type === 'nave' ? '#7a4b2a' : dotColor(u.skill, '#8a8172')}"><img src="${url}" alt="" draggable="false"></span>`;
+  if (u.type === 'nave') return `<span class="pt ship" style="--ring:#7a4b2a"><img src="${url}" alt="" draggable="false"></span>`;
+  return portraitOf(url, dotColor(u.skill, '#8a8172'));
+}
+/** Ritratto tondo da un'illustrazione di figura, centrato sulla testa (vedi scripts/volti.mjs). */
+export function portraitOf(url: string, ring: string, cls = '') {
+  const [cx, top] = figureFace(url);
+  return `<span class="pt ${cls}" style="--ring:${ring};--cx:${cx};--top:${top}"><img src="${url}" alt="" draggable="false"></span>`;
 }
 
 let toastT = 0;
