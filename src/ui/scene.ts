@@ -1,5 +1,5 @@
 // Scena della colonia: la campagna attorno (vero terreno), la piazza con i lotti degli edifici, la banchina.
-import { GOODS, GN, GROW, BLD, SKILL, TERR, SHIPS, SHIP_KEYS } from '../engine/data';
+import { GOODS, GN, GC, GROW, BLD, SKILL, TERR, SHIPS, SHIP_KEYS } from '../engine/data';
 import type { BuildingKey } from '../engine/data';
 import { inb, ndir } from '../engine/hex';
 import { T, U, colWorkers, mapUnitsAt, passengers, holdsUsed, holdsOf, shipDef, roomFor, unitName, villageAt, type Colony, type Unit } from '../engine/state';
@@ -12,6 +12,7 @@ import { personArtUrl, artUrl, buildingArt, shipArtUrl } from '../render/art';
 import { ui, portShips, portShip } from './state';
 import { esc } from './hud';
 import { goodIcon } from './icons';
+import { glyph } from './glyphs';
 
 /** Lotti della piazza: posizione della base in percentuale sull'immagine della piazza. */
 const PLOTS: [BuildingKey, number, number][] = [
@@ -178,12 +179,14 @@ export function yardHTML(col: Colony) {
 function dockHTML(col: Colony) {
   const r = calcColony(col), cap = capOf(col), ship = portShip(col), ships = portShips(col);
   const outside = mapUnitsAt(col.c, col.r).filter(u => u.type === 'colono' && u.own === 'p' && !u.task);
-  let h = `<section class="sc-dock"><div class="sc-label">Magazzino · capienza ${cap}</div><div class="crates">`;
+  let h = `<section class="sc-dock"><div class="dock-plaque">${glyph('forziere')}<b>Magazzino</b><small>capienza ${cap}</small></div><div class="crates">`;
   for (const g of GOODS) {
     const n = r.net[g], q = col.store[g] || 0;
     if (!q && !n && (g === 'cavalli' || g === 'pellicce')) continue;
-    const full = g !== 'cibo' && q >= cap;
-    h += `<div class="crate ${full ? 'full' : ''}" data-g="${g}" title="${GN[g]}">${goodIcon(g)}<span class="cn">${GN[g]}</span><b class="num">${q}${g === 'cibo' ? '/' + GROW : ''}</b><span class="num ${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n || ''}</span>`;
+    const full = g !== 'cibo' && q >= cap - 10;
+    // barra: per il cibo quanto manca al prossimo colono, per le altre merci quanto è pieno il magazzino
+    const pct = Math.min(100, Math.round(q / (g === 'cibo' ? GROW : cap) * 100));
+    h += `<div class="crate ${full ? 'full' : ''}" data-g="${g}" title="${GN[g]}"><div class="cface">${goodIcon(g)}<span class="cn">${GN[g]}</span><b class="num">${q}${g === 'cibo' ? '/' + GROW : ''}</b><span class="num ${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : ''}${n || ''}</span><span class="lv ${g === 'cibo' ? 'food' : ''} ${full ? 'full' : ''}"><i style="width:${pct}%;${g === 'cibo' || full ? '' : `background:${g === 'fibra' ? '#a8956a' : GC[g]}`}"></i></span></div>`;
     if (ship) h += `<span class="cbtns"><button class="btn small" data-act="load" data-g="${g}" ${q > 0 && roomFor(ship, g) > 0 ? '' : 'disabled'} title="Carica 100 sulla nave">↑</button><button class="btn small" data-act="unload" data-g="${g}" ${ship.cargo?.[g] ? '' : 'disabled'} title="Scarica 100 dalla nave">↓</button>${ship.cargo?.[g] ? `<small class="num">${ship.cargo[g]}</small>` : ''}</span>`;
     h += '</div>';
   }
@@ -192,9 +195,9 @@ function dockHTML(col: Colony) {
     const sImg = shipArtUrl(s), on = s === ship && ships.length > 1;
     const act = ui.picked ? `data-act="boardp" data-id="${s.id}"` : ships.length > 1 ? `data-act="dockship" data-id="${s.id}"` : '';
     const note = s.dmg ? `in riparazione · ${s.dmg} ${s.dmg === 1 ? 'turno' : 'turni'}` : !shipDef(s).goods ? 'solo milizie, niente merci' : ships.length > 1 ? (on ? 'scelta per ↑ carica, ↓ scarica' : 'tocca per caricare questa') : '↑ carica, ↓ scarica';
-    h += `<div class="ship ${ui.picked ? 'target' : ''} ${on ? 'on' : ''}" data-ship="${s.id}" ${act}>${sImg ? `<img src="${sImg}" alt="" draggable="false">` : ''}<div><b>${esc(unitName(s))}</b><small>stive ${holdsUsed(s)} / ${holdsOf(s)} · ${note}</small><span class="figs">${passengers(s).map(u => fig(u, 'small')).join('')}</span></div></div>`;
+    h += `<div class="ship ${ui.picked ? 'target' : ''} ${on ? 'on' : ''}" data-ship="${s.id}" ${act}>${sImg ? `<span class="sea"><img src="${sImg}" alt="" draggable="false"></span>` : ''}<div><b>${esc(unitName(s))}</b><small>stive ${holdsUsed(s)} / ${holdsOf(s)} · ${note}</small><span class="figs">${passengers(s).map(u => fig(u, 'small')).join('')}</span></div></div>`;
   }
-  h += `<div class="outside ${ui.picked ? 'target' : ''}" ${ui.picked ? 'data-act="leave"' : ''}><small>Fuori dalle mura</small><span class="figs">${outside.map(u => fig(u, 'small')).join('') || '<span class="meta">nessuno</span>'}</span></div>`;
+  h += `<div class="outside ${ui.picked ? 'target' : ''}" ${ui.picked ? 'data-act="leave"' : ''}><small>${glyph('bandiera')}Fuori dalle mura</small><span class="figs">${outside.map(u => fig(u, 'small')).join('') || '<span class="meta">nessuno</span>'}</span></div>`;
   return h + '</div></section>';
 }
 
