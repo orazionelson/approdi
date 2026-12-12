@@ -26,6 +26,8 @@ const KINDS = {
   // edifici: piccole illustrazioni per i pannelli della colonia
   building: { dir: 'edifici', W: 256, H: 192, fitW: 228, maxH: 172, ax: 128, ay: 180 },
   ruin: { dir: 'luoghi', W: 384, H: 288, fitW: 300, maxH: 228, ax: 192, ay: 239 },
+  // segni sulla mappa (il pesce della pescosità): piccoli, il soggetto riempie la tela
+  mark: { dir: 'luoghi', W: 128, H: 128, fitW: 124, maxH: 124, ax: 64, ay: 126 },
 };
 
 // Maschere di colore generate in automatico: i pixel con questa tinta prenderanno il colore della fazione.
@@ -101,6 +103,7 @@ function classify(name) {
   if (PEOPLE.includes(root) || /^colono_martella_\d$/.test(base)) return 'person';
   if (['veliero', 'mercantile', 'vascello'].includes(root)) return 'ship';
   if (base === 'rovine' || base === 'tesoro') return 'ruin';
+  if (base === 'pesce') return 'mark';
   if (BUILDINGS.includes(base)) return 'building';
   if (PLACES.includes(base) || /^villaggio_\d$/.test(base)) return 'place';
   return null;

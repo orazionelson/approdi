@@ -135,7 +135,7 @@ function terre() {
   const y = (k: TerrainKey) => Object.entries(TERR[k].y).map(([g, a]) => `${a} ${GN[g as Good].toLowerCase()}`).join(', ') || 'niente';
   return `<p class="mlead">Ogni casella rende merci diverse a chi la lavora; le risorse speciali (◆) rendono di più. Muoversi costa punti di movimento secondo il terreno.</p>
   ${table(['Terreno', 'Rende a un lavoratore', 'Movimento'], keys.map(k => [`${swatch(TERR[k].col)}<b>${TERR[k].n}</b>`, y(k), TERR[k].water ? 'solo navi' : String(TERR[k].cost)]))}
-  ${note('Le acque costiere possono essere povere o pescose: guardate i pesci sulla mappa. Per pescare serve il molo.')}
+  ${note('Le acque costiere hanno tre gradi di pescosità, segnati dai pesci sulla casella: un pesce, acque povere (1 cibo); due, acque normali (2 cibo); tre, acque pescose (3 cibo). Il mare aperto rende sempre 1 cibo e non ha segni. Il rombo azzurro (◆) è un banco di pesci: +3 cibo in più. Per pescare serve il molo.')}
   ${grid([
     card(artUrl('luoghi/rovine'), 'Rovine', '<span>Un colono che le esplora trova oro, naufraghi che si uniscono a voi, mappe delle terre vicine, o niente.</span>'),
     card(artUrl('luoghi/tesoro'), 'Tesori dimenticati', '<span>Segnati da mappe di villaggi e rovine, o sepolti nel deserto: basta camminarci sopra.</span>'),

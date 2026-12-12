@@ -182,6 +182,16 @@ function artRider(u: Unit, x: number, y: number, s: number, t: number, dim: bool
   return true;
 }
 
+/** Pescosità delle acque costiere: da 1 a 3 pesci in fila nella parte bassa della casella. */
+export function artFish(x: number, y: number, s: number, n: number): boolean {
+  const im = get('luoghi/pesce'); if (!im) return false;
+  const z = s * .38, step = s * .31, cx = x - s * .2, by = y + s * .66;
+  for (let i = 0; i < n; i++) {
+    const fx = cx + (i - (n - 1) / 2) * step, fy = by - (i % 2 ? s * .05 : 0);
+    ctx.drawImage(im, fx - z / 2, fy - z, z, z);
+  }
+  return true;
+}
 export function artTreasure(x: number, y: number, s: number): boolean {
   const im = get('luoghi/tesoro'); if (!im) return false;
   blit(im, x, y + s * .3, s * RUIN.w * .6, RUIN.ax, RUIN.ay);

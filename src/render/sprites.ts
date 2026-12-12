@@ -6,7 +6,7 @@ import { hash2 } from '../engine/noise';
 import { cam } from './camera';
 import { rises, RISE_MS, ease, clamp01, dust, sites, faceOf, isMoving } from './anim';
 import { drawPerson, drawShip, setPeopleCtx } from './people';
-import { setArtCtx, artPerson, artShip, artColony, artVillage, artEmporio, artRuin, artSite, artTreasure, drawHorse } from './art';
+import { setArtCtx, artPerson, artShip, artColony, artVillage, artEmporio, artRuin, artSite, artTreasure, artFish, drawHorse } from './art';
 import { reduceMotion } from './terrain';
 import { play } from '../audio/sound';
 
@@ -55,7 +55,7 @@ export function drawFlatTile(t: Tile, c: number, r: number, x: number, y: number
 }
 /** Segni che restano anche sul terreno WebGL: risorse speciali e acque pescose. */
 export function drawTileMarks(t: Tile, x: number, y: number, s: number) {
-  if (t.f === 3 && s > 12) {
+  if (t.t === 'mare' && t.f && s > 22 && !artFish(x, y, s, t.f)) if (t.f === 3) {
     ctx.fillStyle = 'rgba(235,248,255,.8)'; const fx = x - s * .22, fy = y + s * .32;
     ctx.beginPath(); ctx.ellipse(fx, fy, s * .13, s * .06, 0, 0, 7); ctx.fill();
     ctx.beginPath(); ctx.moveTo(fx + s * .1, fy); ctx.lineTo(fx + s * .22, fy - s * .07); ctx.lineTo(fx + s * .22, fy + s * .07); ctx.closePath(); ctx.fill();
